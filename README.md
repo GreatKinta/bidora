@@ -1,5 +1,7 @@
 # Bidora · Sàn đấu giá kín trên Ethereum
 
+**[Hướng dẫn từng bước kết nối MetaMask và demo hai phiên đấu giá](DEMO.md)** · [Kết quả kiểm thử](Kiem-thu.md)
+
 Đồ án chạy cục bộ trong Docker Desktop. Mở [Bidora](http://127.0.0.1:3080) khi hai container đang chạy. Dùng hồ sơ trình duyệt riêng với MetaMask và tài khoản thử nghiệm. Không dùng ví chứa tiền thật.
 
 ## Mở trên Windows

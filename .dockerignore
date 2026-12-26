@@ -6,3 +6,7 @@ node_modules
 dist
 .git
 **/*.zip
+**/Bidora-*.json
+**/*.pem
+**/*.key
+.env.*

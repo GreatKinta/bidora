@@ -5,3 +5,8 @@ dist/
 .env
 *.log
 backend/prisma/*.sqlite*
+Bidora-*.json
+.env.*
+!.env.example
+*.pem
+*.key
