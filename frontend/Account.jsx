@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { Wallet, Plus, Clock3, ArrowRight } from 'lucide-react'
 import { api, useApp, cats, eq, short, code, eth, Empty, Copy } from './core'
+import WalletAccess from './WalletAccess'
 import { Card } from './Market'
 import { History } from './Detail'
 const labels = {
@@ -123,7 +124,7 @@ export function Account() {
             <Copy value={me.wallet} />
           </span>
         ) : (
-          <button className="btn dark" onClick={link}>
+          <button className="btn dark" disabled={busy} onClick={link}>
             {me.wallet ? 'Đồng bộ lại ví' : 'Liên kết MetaMask'}
           </button>
         )}
@@ -133,11 +134,12 @@ export function Account() {
             disabled={busy || me.balance === '0'}
             onClick={() => act(() => tx('withdraw'), 'Đã rút về ví')}
           >
-            Rút {eth(me.balance)} ETH
+            {me.balance === '0' ? 'Chưa có tiền để rút' : 'Rút ' + eth(me.balance) + ' ETH'}
           </button>
         )}
       </div>
-      {me.admin ? (
+      <WalletAccess />
+      {me.admin && (
         <div className="panel between">
           {[
             ['Người dùng', me.people.filter((u) => !u.admin).length],
@@ -152,13 +154,6 @@ export function Account() {
             </div>
           ))}
         </div>
-      ) : (
-        !me.ready && (
-          <p className="notice">
-            Ký xác minh trong MetaMask để tham gia. Ví mới có số dư bằng 0 trên Hardhat sẽ nhận 10
-            ETH thử nghiệm. Chỉ sử dụng ví thử nghiệm.
-          </p>
-        )
       )}
       <div className="chips">
         {tabs.map((t, i) => (

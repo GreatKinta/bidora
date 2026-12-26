@@ -15,7 +15,9 @@ Bản bàn giao đã được chạy thử trên Docker Desktop với Linux cont
 | Tài khoản | Đăng ký, đăng nhập, chữ ký sai, phát lại chữ ký, trùng ví, khóa và mở đăng nhập, cấp ETH cho ví mới | Đạt |
 | Hồ sơ | Quyền chỉnh sửa, gửi lại sau từ chối, tải ảnh, đối chiếu giao dịch thật, xác nhận trùng | Đạt |
 | Đấu giá lại | Giữ nguyên hồ sơ, yêu cầu sửa giá phải duyệt lại, ngăn mở lại tài sản đã bán | Đạt |
-| Khởi động lại | Giữ số dư khi chỉ khởi động lại API, lưu hồ sơ cũ và đồng bộ ví khi thay mạng | Đạt |
+| Khởi động lại | Dừng đột ngột Hardhat ở giai đoạn mở giá và sau thanh toán. So sánh khối, sự kiện, vị trí thời gian, nonce và số dư | Đạt |
+| Kiểm tra nonce | Thử giá trị 0, lệch cao và thấp, sai ví, cùng chain ID nhưng khác khối, có giao dịch chờ | Đạt |
+| Số dư ETH | Đối chiếu số dư ví thử mới với RPC và xác minh quyền truy cập API số dư | Đạt |
 
 ## Kiểm tra giao diện đã thực hiện riêng
 

@@ -13,7 +13,8 @@ import {
   Wallet,
   LoaderCircle,
 } from 'lucide-react'
-import { Context, useApp, api, Modal, short, Empty, wallet, transact, eq } from './core'
+import { Context, useApp, api, Modal, Empty, linkWallet, transact } from './core'
+import { walletError } from './wallet-errors.js'
 import Market from './Market'
 import { Detail, Ledger } from './Detail'
 import { Account, Sell } from './Account'
@@ -226,6 +227,7 @@ function App() {
       account()
     }
     window.ethereum?.on?.('accountsChanged', onAccount)
+    window.ethereum?.on?.('chainChanged', onAccount)
     api('config')
       .then(configure)
       .catch(() => offline(true))
@@ -233,6 +235,7 @@ function App() {
     return () => {
       window.removeEventListener('hashchange', hash)
       window.ethereum?.removeListener?.('accountsChanged', onAccount)
+      window.ethereum?.removeListener?.('chainChanged', onAccount)
     }
   }, [])
   useEffect(() => {
@@ -270,22 +273,16 @@ function App() {
       await account()
       notify(message)
     } catch (e) {
-      setError(
-        e.code === 'ACTION_REJECTED' || e.code === 4001
-          ? 'Đã hủy trên ví.'
-          : e.reason || e.shortMessage || e.message || 'Vui lòng thử lại.',
-      )
+      setError(walletError(e))
+      if (e.nonceConflict) {
+        await refresh(true)
+        await account()
+      }
     } finally {
       wait(false)
     }
   }
-  const link = () =>
-    act(async () => {
-      const s = await wallet(me.wallet)
-      const { nonce } = await api('challenge', { wallet: s.address })
-      const signature = await s.signMessage(nonce)
-      await api('link', { wallet: s.address, signature })
-    }, 'Ví đã xác minh và ghi nhận trên blockchain.')
+  const link = () => act(() => linkWallet(me.wallet), 'Ví đã xác minh và ghi nhận trên blockchain.')
   const tx = (name, ...args) => transact(config, me?.wallet, name, ...args)
   const value = {
     ...market,
@@ -347,6 +344,7 @@ function App() {
           <strong>Bidora</strong>
           <span className="row">
             <ShieldCheck size={16} /> Hardhat Local · 31337 · ETH thử nghiệm
+            {config?.persistent && ' · Lưu trên Docker'}
           </span>
         </div>
       </footer>

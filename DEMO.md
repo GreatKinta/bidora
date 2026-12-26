@@ -13,7 +13,7 @@ docker compose ps
 
 Cả `app` và `chain` cần báo **healthy**. Trong suốt buổi demo dùng cùng địa chỉ **127.0.0.1** cho website. Trình duyệt coi localhost và 127.0.0.1 là hai địa chỉ riêng về cookie và quyền ví.
 
-Đừng khởi động lại container chain giữa hai bước. Hardhat lưu trạng thái trong bộ nhớ. Nếu chain bị tạo lại, tài khoản web vẫn còn nhưng cần mở phiên mới.
+Để tạm dừng, dùng `docker compose stop`. Mở lại bằng `docker compose up -d --wait` và chờ cả hai dịch vụ sẵn sàng. Hardhat khôi phục dữ liệu từ volume nên có thể dùng lại tệp mở giá của đúng phiên. Thời gian vẫn trôi khi Docker tắt. Giữ cả hai volume, tránh dùng `down -v`.
 
 ## 2. Chuẩn bị MetaMask trên máy tính
 
@@ -120,6 +120,8 @@ Người bán vào **Đấu giá của tôi → Sản phẩm của tôi → Đ�
 |---|---|
 | Không hiện yêu cầu ký | Mở biểu tượng MetaMask, mở khóa tiện ích và kiểm tra quyền của đúng website. |
 | Báo sai ví | Đối chiếu tài khoản web, ví được cấp quyền cho trang, mạng 31337 và RPC cục bộ. |
+| Lệch nonce | Kiểm tra đúng ví và mạng rồi đối chiếu mục **Nonce tiếp theo** với giao dịch đang chờ. Tải lại trang khi có xác nhận mới. Khi ví đề xuất số khác, kiểm tra lịch sử trước khi dùng Custom nonce. Không đặt cố định 10 hay 11. |
+| Có ETH nhưng chưa rút được | **Số dư ví Hardhat** đã nằm trong ví. **Có thể rút từ hợp đồng** là khoản đã được hoàn hoặc ghi có sau khi bán. |
 | Không thấy phiên vừa tạo | Admin kiểm tra giao dịch đã xác nhận. Mở Hồ sơ, chọn đúng mã và tải lại. |
 | Nút thao tác chưa đổi | Chờ vài giây rồi tải lại. Kiểm tra giai đoạn trước khi tua tiếp. |
 | Tệp sai phiên hoặc sai ví | Chọn lại đúng JSON. Không gửi giá tùy ý. Nếu thất lạc tệp thì không thể phục hồi bí mật từ hợp đồng. |

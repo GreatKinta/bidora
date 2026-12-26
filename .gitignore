@@ -10,3 +10,4 @@ Bidora-*.json
 !.env.example
 *.pem
 *.key
+Screenshot*.png

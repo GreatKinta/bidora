@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { ArrowLeft, ShieldCheck, LockKeyhole, Download, ArrowRight } from 'lucide-react'
 import { hexlify, randomBytes, parseEther } from 'ethers'
+import WalletAccess from './WalletAccess'
 import {
   useApp,
   api,
@@ -387,6 +388,7 @@ export function Detail() {
               )}
             </div>
           )}
+          {me?.ready && <WalletAccess />}
           <Bid l={l} logs={logs} key={String(me?.id) + ':' + p + ':' + walletKey} />
           <details>
             <summary>Quy tắc đấu giá kín</summary>

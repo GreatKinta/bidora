@@ -6,12 +6,17 @@ import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import assert from 'node:assert/strict'
 import { ethers } from 'ethers'
+execFileSync(process.execPath, ['--test', 'scripts/nonce.test.js', 'scripts/wallet-errors.test.js'], {
+  stdio: 'inherit',
+})
 const dir = mkdtempSync(join(tmpdir(), 'bidora-check-'))
 const env = {
   ...process.env,
   DATA_DIR: dir,
   DATABASE_URL: 'file:' + dir + '/test.db',
   RPC: 'http://127.0.0.1:8545',
+  BIDORA_CHAIN_DIR: dir + '/chain',
+  BIDORA_PERSIST: '1',
 }
 const url = 'http://127.0.0.1:3080/api/'
 writeFileSync(dir + '/test.db', '')
@@ -26,7 +31,7 @@ const signer = (i) =>
     "m/44'/60'/0'/0/" + i,
   )
 const node = () =>
-  spawn('node_modules/.bin/hardhat', ['node', '--hostname', '0.0.0.0'], { env, stdio: 'ignore' })
+  spawn('node_modules/.bin/hardhat', ['node', '--hostname', '0.0.0.0'], { env, stdio: ['ignore', 'ignore', 'inherit'] })
 let hh = node(),
   api
 async function waitFor(fn) {
@@ -39,7 +44,11 @@ async function waitFor(fn) {
   throw Error('Service failed to start')
 }
 async function start() {
-  await waitFor(async () => !!(await fetch(env.RPC)))
+  await waitFor(async () => {
+    const r = await fetch(env.RPC, { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'bidora_status', params: [] }) })
+    return !!(await r.json()).result?.run
+  })
   api = spawn(process.execPath, ['backend/server.js'], { env, stdio: 'inherit' })
   await waitFor(async () => (await fetch(url + 'config')).ok)
 }
@@ -104,6 +113,15 @@ async function main() {
   })
   const checkRPC = new ethers.JsonRpcProvider(env.RPC, 31337, { cacheTimeout: -1 })
   assert.equal(await checkRPC.getBalance(fresh.address), ethers.parseEther('10'))
+  const info = await stranger('wallet?address=' + fresh.address)
+  assert.equal(info.wei, String(ethers.parseEther('10')))
+  assert.equal(info.nonce, 0)
+  assert.equal(info.latest, 0)
+  assert.equal(info.hash, (await checkRPC.getBlock(info.block)).hash)
+  assert.equal((await stranger('me')).walletInfo.wei, info.wei)
+  await user('wallet?address=' + fresh.address, undefined, 403)
+  await session()('wallet?address=' + fresh.address, undefined, 401)
+  console.log('PASS wallet balance, nonce, chain identity and access checks')
   const guest = (await stranger('me')).id
   await admin('block', { id: guest, blocked: true })
   await stranger('me', undefined, 401)
@@ -133,6 +151,9 @@ async function main() {
   })
   const config = await admin('config')
   const rpc = new ethers.JsonRpcProvider(env.RPC, 31337, { cacheTimeout: -1 })
+  assert.equal((await admin('wallet?address=' + config.treasury)).nonce, 0)
+  const transfer = await fresh.connect(rpc).sendTransaction({ to: signer(9).address, value: 1n })
+  const mined = await transfer.wait()
   const c = new ethers.Contract(config.address, config.abi, await rpc.getSigner(0))
   async function approve(r) {
     const row = (await admin('me')).rows.find((x) => x.id === r.id)
@@ -161,6 +182,31 @@ async function main() {
     await (await bidder.commit(n, hash, { value: ethers.parseEther('0.2') })).wait()
   }
   const next = async (n) => admin('advance', { lot: n })
+  const stop = (child, signal = 'SIGTERM') =>
+    new Promise((resolve) => {
+      child.once('exit', resolve)
+      child.kill(signal)
+    })
+  async function restart() {
+    const before = await user('market?refresh=1')
+    const nonces = async () => Promise.all([0, 1, 8, 9].map(i => rpc.getTransactionCount(signer(i).address)))
+    const counts = await nonces()
+    await stop(api)
+    await stop(hh, 'SIGKILL')
+    hh = node()
+    await start()
+    const after = await user('market?refresh=1')
+    assert.equal(after.run, config.run)
+    assert.equal(after.block, before.block)
+    assert.deepEqual(after.events, before.events)
+    assert.deepEqual(after.lots, before.lots)
+    assert.deepEqual(await nonces(), counts)
+    assert(after.clock >= before.clock - 1 && after.clock < before.clock + 60)
+    assert.equal(await checkRPC.getBalance(fresh.address), ethers.parseEther('10') - mined.fee - 1n)
+    assert.equal((await rpc.getTransactionReceipt(transfer.hash)).blockHash, mined.blockHash)
+    assert.equal((await stranger('me')).walletInfo.nonce, 1)
+    console.log('PASS recovered network, time, event hashes, balances, deadlines and nonces', after.block)
+  }
   await bid(lot)
   await user('advance', { lot }, 403)
   await next(lot)
@@ -183,6 +229,7 @@ async function main() {
   const final = await approve(revised)
   await bid(final)
   await next(final)
+  await restart()
   await (await bidder.reveal(final, ethers.parseEther('2'), ethers.ZeroHash)).wait()
   await next(final)
   await (await bidder.pay(final, { value: ethers.parseEther('1.8') })).wait()
@@ -190,24 +237,13 @@ async function main() {
   assert.equal((await user('market')).penalties, String(ethers.parseEther('0.4')))
   await user('listings', { parent: revised.id, reuse: true }, 400)
   console.log('PASS no reveal, relist, changed terms, default, settlement, totals')
-  const stop = (child) =>
-    new Promise((resolve) => {
-      child.once('exit', resolve)
-      child.kill()
-    })
   await stop(api)
   await start()
   assert.equal((await user('me')).balance, String(ethers.parseEther('2')))
-  await stop(api)
-  await stop(hh)
-  hh = node()
-  await start()
-  assert.notEqual((await admin('config')).run, config.run)
-  const after = await user('me')
-  assert.equal(after.ready, true)
-  assert(after.rows.some((r) => r.status === 'ARCHIVED'))
-  assert.equal(after.balance, '0')
-  console.log('PASS app restart, separate blockchain reset, archive and wallet synchronization')
+  await restart()
+  assert.equal((await user('me')).balance, String(ethers.parseEther('2')))
+  assert.equal((await user('market')).penalties, String(ethers.parseEther('0.4')))
+  console.log('PASS independent API restart, settlement and penalties after restart')
 }
 try {
   await main()

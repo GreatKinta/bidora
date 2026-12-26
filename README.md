@@ -24,9 +24,15 @@ docker compose exec -T app npm run wallets
 
 Cổng 3080 phục vụ React và API Express. Cổng 8545 phục vụ Hardhat. Cả hai chỉ được công bố lên địa chỉ loopback. SQLite, mật khẩu khởi tạo và khóa ký phiên JWT nằm trong volume `bidora_bidora-data`. Dùng `docker compose logs --tail 50 app` để kiểm tra API.
 
-**Vòng đời dữ liệu.** Hardhat giữ trạng thái trong bộ nhớ. Dừng hoặc tạo lại container chain sẽ tạo mạng thử nghiệm mới. Tài khoản, hồ sơ và quyền liên kết ví còn trong SQLite. Những phiên thuộc mạng cũ được lưu trong danh sách hồ sơ ở trạng thái “Mạng cũ”, lịch sử khối và số dư thử nghiệm của mạng cũ không phục hồi. Tạo phiên mới và tải tệp mở giá mới. Không dùng tệp của phiên trước. Tránh dừng Docker giữa buổi demo. Khởi động lại riêng API bằng `docker compose restart app` giữ nguyên mạng.
+## Lưu phiên và số dư qua lần khởi động
 
-Nếu cần cập nhật web hoặc backend mà giữ nguyên mạng và ABI, dùng `docker compose build chain` rồi `docker compose up -d --no-deps app`. Khi sửa hợp đồng, cần lập mạng demo mới. Sau khi đặt lại mạng, nếu MetaMask báo nonce không khớp, kiểm tra đúng mạng và dùng chức năng xóa dữ liệu hoạt động của **tài khoản thử nghiệm** trong MetaMask. Không xóa ví hoặc cụm từ khôi phục.
+Docker Compose dùng hai volume. `bidora_bidora-data` lưu tài khoản và hồ sơ. `bidora_bidora-chain` lưu nhật ký mạng Hardhat. Dùng `docker compose stop` rồi `docker compose up -d --wait` để dừng và mở lại. Khi sao lưu, dừng cả hai dịch vụ và sao lưu cả hai volume cùng lúc. Lệnh `docker compose down -v` xóa dữ liệu. Giữ riêng từng tệp JSON mở giá ở máy người tham gia.
+
+Hardhat khôi phục các giao dịch, khoản cấp ETH và mốc tua giờ trước khi mở cổng RPC. Khi phát lại, hệ thống đối chiếu mã khối, mã giao dịch, trạng thái và biên nhận. Nếu phát hiện sai lệch, xem `docker compose logs --tail 50 chain app` và kiểm tra đúng cặp volume. Đồng hồ vẫn chạy trong thời gian máy tắt. Phiên có thể sang giai đoạn tiếp theo. Thời gian khởi động tăng theo số khối.
+
+Lần nâng cấp từ bản chỉ lưu trong RAM sẽ khởi tạo mạng lưu bền mới. Dữ liệu trên chuỗi đã biến mất khi tắt bản cũ không thể khôi phục từ SQLite của ứng dụng. Dùng JSON thuộc đúng phiên và mạng hiện tại. Khi thay đổi hợp đồng, thử ở một dự án Compose riêng, giữ nguyên dữ liệu cũ.
+
+**Số dư và giao dịch.** Trang tài khoản và chi tiết phiên hiển thị ETH của ví đã liên kết, số được rút từ hợp đồng và nonce tiếp theo. Số dư hiển thị tối đa 6 chữ số thập phân, di chuột để xem đầy đủ. Trước khi gửi giao dịch, Bidora đối chiếu tài khoản, mạng, mã khối và nonce do RPC của ví trả về với Hardhat. Nếu lệch, kiểm tra hoạt động ví, địa chỉ RPC và tải lại. Khi khớp, Bidora đề xuất nonce hiện tại, người dùng vẫn xác nhận trong MetaMask. Tiện ích có thể dùng giá trị nội bộ khác, nên hãy đối chiếu số trong cửa sổ xác nhận. Không có thao tác gửi lại tự động.
 
 ## Demo trong khoảng 5 đến 10 phút
 
@@ -54,7 +60,7 @@ docker compose run --rm --no-deps app npm run check
 ```
 
 - **Hợp đồng** — quyền đăng ký và mở phiên, thời hạn, cọc sai, sửa giá, sao chép cam kết, đồng giá, không mở giá, bỏ thanh toán, mở lại, hoàn tiền, rút trùng và bảo toàn số tiền.
-- **Tích hợp** — tài khoản mới, xác thực ví bằng thông điệp dùng một lần, từ chối chữ ký sai, cấp ETH thử nghiệm, đổi vai, từ chối hồ sơ, kiểm tra ảnh, xác minh giao dịch mở phiên, xử lý cọc, đổi điều kiện, khởi động lại API và thay mạng.
+- **Tích hợp** — tài khoản mới, xác thực ví bằng thông điệp dùng một lần, từ chối chữ ký sai, cấp ETH thử nghiệm, đổi vai, từ chối hồ sơ, kiểm tra ảnh, xác minh giao dịch mở phiên, xử lý cọc, đổi điều kiện, khởi động lại API và phục hồi Hardhat giữa phiên và sau khi thanh toán.
 - **Kiểm tra trực tiếp MetaMask** — dùng ví thử trong trình duyệt, từ chối một lần ký rồi thử lại, đổi tài khoản trong lúc nhập giá, thử chọn sai tệp và kiểm tra cả hai kịch bản ở trên.
 
 ## Kiến trúc và giới hạn

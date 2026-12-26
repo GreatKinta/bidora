@@ -12,25 +12,34 @@ export const addresses = await rpc.send('eth_accounts', [])
 const [admin, service, treasury, seller] = addresses
 const meta = await rpc.send('hardhat_metadata', [])
 if (meta.chainId !== 31337) throw Error('Expected local Hardhat')
-export const run = meta.instanceId
+export const persistent = process.env.BIDORA_PERSIST === '1'
+export const networkRun = async () => persistent
+  ? (await rpc.send('bidora_status', [])).run
+  : (await rpc.send('hardhat_metadata', [])).instanceId
+export const run = await networkRun()
 const adminSigner = await rpc.getSigner(0)
 const serviceSigner = await rpc.getSigner(1)
 const state = dir + '/network.json'
 const old = fs.existsSync(state) ? JSON.parse(fs.readFileSync(state)) : null
 async function load() {
+  if (old?.persistent && (old.run !== run || !persistent))
+    throw Error('Wrong Hardhat volume. Restore the matching Bidora chain and database.')
   if (old?.run === run && (await rpc.getCode(old.address)) !== '0x')
     return new Contract(old.address, artifact.abi, adminSigner)
+  if (old?.persistent || (persistent && (await rpc.getBlockNumber()) !== 0))
+    throw Error('Missing contract or database. Check both Bidora volumes before continuing.')
   const contract = await new ContractFactory(artifact.abi, artifact.bytecode, adminSigner).deploy(
     admin,
     service,
     treasury,
   )
   await contract.waitForDeployment()
-  fs.writeFileSync(state, JSON.stringify({ run, address: contract.target }))
+  fs.writeFileSync(state + '.tmp', JSON.stringify({ run, address: contract.target, persistent }), { flush: true })
+  fs.renameSync(state + '.tmp', state)
   return contract
 }
 export const chain = await load()
-export const config = { address: chain.target, run, admin, service, treasury, abi: artifact.abi }
+export const config = { address: chain.target, run, persistent, admin, service, treasury, abi: artifact.abi }
 let queue = Promise.resolve()
 export function register(wallet) {
   const task = queue.then(async () => {

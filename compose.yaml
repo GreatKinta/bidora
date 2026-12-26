@@ -11,6 +11,9 @@ services:
   chain:
     <<: *base
     build: .
+    environment:
+      BIDORA_CHAIN_DIR: /chain
+    volumes: ["bidora-chain:/chain"]
     command: ["node_modules/.bin/hardhat", "node", "--hostname", "0.0.0.0"]
     ports: ["127.0.0.1:8545:8545"]
     healthcheck:
@@ -28,6 +31,7 @@ services:
         restart: true
     environment:
       RPC: http://chain:8545
+      BIDORA_PERSIST: "1"
     volumes: ["bidora-data:/data"]
     ports: ["127.0.0.1:3080:3080"]
     command: ["sh","-ec","touch /data/bidora.db; node_modules/.bin/prisma db push --skip-generate; exec node backend/server.js"]
@@ -38,3 +42,4 @@ services:
       retries: 5
 volumes:
   bidora-data:
+  bidora-chain:

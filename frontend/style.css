@@ -647,6 +647,41 @@ dialog::backdrop {
   color: #156748;
   background: #ecfaf4;
 }
+.walletBox {
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  overflow: hidden;
+  min-width: 0;
+}
+.walletFigures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 22px;
+  padding: 17px 19px;
+  font-variant-numeric: tabular-nums;
+}
+.walletFigures > div {
+  flex: 1 0 auto;
+  max-width: 100%;
+}
+.walletFigures small {
+  display: flex;
+  gap: 6px;
+}
+.walletFigures b {
+  display: block;
+  margin-top: 3px;
+  font-size: 18px;
+  letter-spacing: -.025em;
+  overflow-wrap: anywhere;
+}
+.walletBox .stack {
+  border-radius: 0;
+  padding: 12px 18px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.walletBox .row svg { flex: none; }
 .record {
   display: grid;
   grid-template-columns: 150px 1fr 210px;

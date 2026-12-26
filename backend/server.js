@@ -19,6 +19,7 @@ import {
   snapshot,
   confirm,
   chainTime,
+  networkRun,
 } from './chain.js'
 
 const db = new PrismaClient()
@@ -143,6 +144,26 @@ app.post('/api/:mode', async (req, res, next) => {
   const token = jwt.sign({}, key, { subject: String(u.id), expiresIn: '24h' })
   res.cookie('bidora', token, opts).json({ success: true })
 })
+// Keep the ETH actually owned by the wallet separate from the contract payout.
+async function walletInfo(address) {
+  if (!address) return null
+  const [balance, nonce] = await Promise.all([
+    rpc.getBalance(address),
+    rpc.getTransactionCount(address, 'pending'),
+  ])
+  return { wei: String(balance), nonce }
+}
+app.get('/api/wallet', auth, async (req, res) => {
+  const address = getAddress(req.query.address).toLowerCase()
+  if (address !== req.user.wallet && !(req.user.admin && address === config.treasury))
+    fail('Ví không thuộc tài khoản đang đăng nhập.', 403)
+  const [info, block, latest] = await Promise.all([
+    walletInfo(address), rpc.getBlock('latest'), rpc.getTransactionCount(address, 'latest'),
+  ])
+  res.set('Cache-Control', 'no-store').json({
+    ...info, address, run, latest, block: block.number, hash: block.hash,
+  })
+})
 app.get(
   '/api/me',
   (req, res, next) => (req.cookies.bidora ? next() : res.json(null)),
@@ -155,8 +176,9 @@ app.get(
       include,
     })
     const people = u.admin ? await db.user.findMany({ select: userFields }) : []
-    res.json({
+    res.set('Cache-Control', 'no-store').json({
       ...u,
+      walletInfo: await walletInfo(u.wallet),
       balance: u.wallet ? String(await chain.balance(u.wallet)) : '0',
       ready: !!u.wallet && (u.admin || (await chain.verified(u.wallet))),
       people,
@@ -302,9 +324,9 @@ app.use((err, req, res, next) => {
   res.status(err.status || 400).json({ error: msg })
 })
 app.listen(3080, '0.0.0.0', () => console.log('Bidora: http://localhost:3080'))
-// Hardhat is in memory. Restart the app to re-deploy if the chain was replaced.
+// A replayed network keeps its logical ID even when the Hardhat process changes.
 setInterval(async () => {
   try {
-    if ((await rpc.send('hardhat_metadata', [])).instanceId !== run) process.exit(1)
+    if ((await networkRun()) !== run) process.exit(1)
   } catch {}
 }, 8000)

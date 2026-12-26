@@ -1,6 +1,8 @@
 import React, { useContext, createContext } from 'react'
-import { BrowserProvider, Contract, parseEther, formatEther, keccak256, AbiCoder } from 'ethers'
+import { BrowserProvider, Contract, parseEther, formatEther, keccak256, AbiCoder, hexlify, toUtf8Bytes, verifyMessage } from 'ethers'
 import { X, Clock3 } from 'lucide-react'
+import { checkedNonce, conflict } from './nonce.js'
+import { isNonceError } from './wallet-errors.js'
 export const Context = createContext(null)
 export const useApp = () => useContext(Context)
 export const cats = [
@@ -82,8 +84,21 @@ export async function api(path, body) {
   if (!res.ok) throw Error(data.error || 'Không thể truy cập. Vui lòng thử lại.')
   return data
 }
-export async function wallet(expected) {
-  const mm = window.ethereum
+export async function chooseWallet(mm = window.ethereum) {
+  if (!mm) throw Error('Hãy mở trang trong trình duyệt đã cài MetaMask.')
+  // Refresh account access only on an explicit click. Signing remains a separate action.
+  try {
+    await mm.request({ method: 'wallet_requestPermissions', params: [{ eth_accounts: {} }] })
+  } catch (cause) {
+    throw Object.assign(new Error('Không thể chọn lại ví.', { cause }), {
+      payload: { method: 'wallet_requestPermissions' },
+    })
+  }
+  const [address] = await mm.request({ method: 'eth_accounts' })
+  if (!address) throw Error('MetaMask chưa chia sẻ tài khoản. Hãy kiểm tra Permissions cho ' + location.host + '.')
+  return address
+}
+export async function wallet(expected, mm = window.ethereum) {
   if (!mm) throw Error('Cần cài tiện ích MetaMask trên trình duyệt để ký giao dịch.')
   await mm.request({ method: 'eth_requestAccounts' })
   if (parseInt(await mm.request({ method: 'eth_chainId' }), 16) !== 31337) {
@@ -111,13 +126,62 @@ export async function wallet(expected) {
     throw Error('Đổi sang ví ' + short(expected) + ' trên MetaMask.')
   return signer
 }
+export async function linkWallet(expected) {
+  const mm = window.ethereum
+  const signer = await wallet(expected, mm)
+  const address = signer.address
+  const { nonce } = await api('challenge', { wallet: address })
+  const checkAccount = async () => {
+    const accounts = await mm.request({ method: 'eth_accounts' })
+    if (!eq(accounts[0], address))
+      throw Error('Ví đã thay đổi. Chọn lại ' + short(address) + ' rồi bấm Liên kết MetaMask.')
+  }
+  await checkAccount()
+  // Use the original provider so its nested error code survives the signing step.
+  let signature
+  try {
+    signature = await mm.request({
+      method: 'personal_sign',
+      params: [hexlify(toUtf8Bytes(nonce)), address.toLowerCase()],
+    })
+  } catch (cause) {
+    throw Object.assign(new Error('Chưa nhận được chữ ký.', { cause }), {
+      payload: { method: 'personal_sign' },
+    })
+  }
+  await checkAccount()
+  let signerMatches = false
+  try {
+    signerMatches = eq(verifyMessage(nonce, signature), address)
+  } catch {
+    // Invalid or unsupported signatures must not be submitted for registration.
+  }
+  if (!signerMatches)
+    throw Error('Chữ ký không khớp ví ' + short(address) + '. Hãy kiểm tra đúng tài khoản MetaMask.')
+  await api('link', { wallet: address, signature })
+}
 export async function transact(config, expected, method, ...args) {
-  const signer = await wallet(expected)
+  const mm = window.ethereum
+  const signer = await wallet(expected, mm)
   const c = new Contract(config.address, config.abi, signer)
   if ((await signer.provider.getCode(config.address)) === '0x')
     throw Error('Không tìm thấy hợp đồng. Kiểm tra RPC của mạng 31337 và tải lại trang.')
-  const receipt = await (await c[method](...args)).wait()
-  return receipt.hash
+  const status = () => api('wallet?address=' + signer.address)
+  const request = await c[method].populateTransaction(...args)
+  const nonce = await checkedNonce(mm, signer.address, config.run, await status())
+  // Always leave signing to the wallet. Never retry a transfer or bid automatically.
+  try {
+    const response = await signer.sendTransaction({ ...request, nonce })
+    const receipt = await response.wait()
+    return receipt.hash
+  } catch (err) {
+    if (!isNonceError(err)) throw err
+    const live = await status().catch(() => null)
+    const hint = live && live.run === config.run && live.latest === live.nonce
+      ? 'Hardhat hiện cần nonce ' + live.nonce + '. Kiểm tra lịch sử trước khi thử lại. Nếu MetaMask đề xuất số khác, xem Custom nonce.'
+      : 'Kiểm tra giao dịch đang chờ và tải lại trang.'
+    throw conflict('Giao dịch bị lệch nonce. ' + hint)
+  }
 }
 export const digest = (cfg, id, addr, price, salt) =>
   keccak256(
