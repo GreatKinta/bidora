@@ -1,0 +1,42 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "sqlite"
+  url = env("DATABASE_URL")
+}
+model User {
+  id Int @id @default(autoincrement())
+  email String @unique
+  name String
+  password String
+  admin Boolean @default(false)
+  blocked Boolean @default(false)
+  wallet String? @unique
+  nonce String?
+  expires DateTime?
+  listings Listing[]
+}
+model Listing {
+  id String @id @default(uuid())
+  product String
+  version Int @default(1)
+  sellerId Int
+  seller User @relation(fields:[sellerId], references:[id])
+  title String
+  category String
+  description String
+  image String
+  floor String
+  deposit String
+  minutes String
+  status String @default("PENDING")
+  reason String @default("")
+  run String?
+  lot Int?
+  tx String?
+  parent String? @unique
+  created DateTime @default(now())
+  @@unique([run,lot])
+  @@index([product])
+}

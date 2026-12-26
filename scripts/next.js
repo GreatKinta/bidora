@@ -1,0 +1,10 @@
+import { chain, rpc, chainTime } from '../backend/chain.js'
+const id = Number(process.argv[2])
+if (!Number.isInteger(id) || id < 1) throw Error('npm run next -- 1')
+const l = await chain.lot(id)
+const now = await chainTime(await rpc.getBlock('latest'))
+const next = [l.bidEnd, l.revealEnd, l.payEnd].find((t) => t > now)
+if (!next) throw Error('Đã qua hạn thanh toán')
+await rpc.send('evm_setNextBlockTimestamp', [Number(next)])
+await rpc.send('evm_mine', [])
+console.log('Đã chuyển mốc thời gian cho toàn mạng', String(next))

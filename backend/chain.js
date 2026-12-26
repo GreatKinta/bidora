@@ -1,0 +1,265 @@
+import fs from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import { JsonRpcProvider, ContractFactory, Contract, parseEther, id, ZeroAddress } from 'ethers'
+export const dir = process.env.DATA_DIR || '.local'
+fs.mkdirSync(dir, { recursive: true })
+export const rpc = new JsonRpcProvider(process.env.RPC || 'http://127.0.0.1:8545', 31337, {
+  cacheTimeout: -1,
+  staticNetwork: true,
+})
+export const artifact = JSON.parse(fs.readFileSync('.local/contract.json'))
+export const addresses = await rpc.send('eth_accounts', [])
+const [admin, service, treasury, seller] = addresses
+const meta = await rpc.send('hardhat_metadata', [])
+if (meta.chainId !== 31337) throw Error('Expected local Hardhat')
+export const run = meta.instanceId
+const adminSigner = await rpc.getSigner(0)
+const serviceSigner = await rpc.getSigner(1)
+const state = dir + '/network.json'
+const old = fs.existsSync(state) ? JSON.parse(fs.readFileSync(state)) : null
+async function load() {
+  if (old?.run === run && (await rpc.getCode(old.address)) !== '0x')
+    return new Contract(old.address, artifact.abi, adminSigner)
+  const contract = await new ContractFactory(artifact.abi, artifact.bytecode, adminSigner).deploy(
+    admin,
+    service,
+    treasury,
+  )
+  await contract.waitForDeployment()
+  fs.writeFileSync(state, JSON.stringify({ run, address: contract.target }))
+  return contract
+}
+export const chain = await load()
+export const config = { address: chain.target, run, admin, service, treasury, abi: artifact.abi }
+let queue = Promise.resolve()
+export function register(wallet) {
+  const task = queue.then(async () => {
+    if (!(await chain.verified(wallet))) {
+      // Only on this local Hardhat instance. Never request a user's private key.
+      if ((await rpc.getBalance(wallet)) === 0n)
+        await rpc.send('hardhat_setBalance', [wallet, '0x' + parseEther('10').toString(16)])
+      await (await chain.connect(serviceSigner).register(wallet)).wait()
+    }
+  })
+  queue = task.catch(() => {})
+  return task
+}
+export function creation(row) {
+  const { product, version, title, category, description, image, floor, deposit, minutes } = row
+  return [
+    id(product),
+    id(row.id),
+    row.seller.wallet,
+    parseEther(floor).toString(),
+    parseEther(deposit).toString(),
+    minutes.split(',').map((n) => Number(n) * 60),
+    id(
+      JSON.stringify([
+        product,
+        version,
+        title,
+        category,
+        description,
+        image,
+        floor,
+        deposit,
+        minutes,
+      ]),
+    ),
+  ]
+}
+const samples = [
+  [
+    1,
+    'Leica M6 Classic',
+    'Máy ảnh',
+    '2.4',
+    '0.2',
+    1542,
+    'Máy ảnh phim 35 mm màu đen, ngàm M. Thân máy kèm ống kính, bề mặt da sần.',
+  ],
+  [
+    8,
+    'MacBook Pro 14″',
+    'Công nghệ',
+    '1',
+    '0.2',
+    540,
+    'Vỏ nhôm bạc, màn hình Retina, RAM 16 GB, SSD 512 GB. Kèm bộ sạc.',
+  ],
+  [
+    25,
+    'Tai nghe Sony WH-1000XM4',
+    'Âm thanh',
+    '0.12',
+    '0.02',
+    182,
+    'Tai nghe không dây màu đen, chống ồn chủ động. Kèm hộp đựng và cáp sạc.',
+  ],
+  [
+    4,
+    'IWC Schaffhausen',
+    'Đồng hồ',
+    '1.8',
+    '0.2',
+    902,
+    'Đồng hồ chronograph mặt trắng, vỏ thép không gỉ, dây da nâu.',
+  ],
+  [
+    28,
+    'Nike Air Max 90 Red',
+    'Thời trang',
+    '0.09',
+    '0.01',
+    384,
+    'Giày thể thao tông đỏ, đế trắng. Kích cỡ EU 42.',
+  ],
+  [
+    22,
+    'Vespa cổ điển',
+    'Xe máy',
+    '1.15',
+    '0.15',
+    1245,
+    'Xe tay ga kiểu dáng cổ điển, sơn màu xanh dương.',
+  ],
+  [
+    20,
+    'iPhone Pro 256 GB',
+    'Công nghệ',
+    '0.48',
+    '0.08',
+    700,
+    'Điện thoại dung lượng 256 GB với cụm ba camera.',
+  ],
+  [
+    0,
+    'Leica 35 mm Vintage',
+    'Máy ảnh',
+    '0.85',
+    '0.1',
+    1860,
+    'Thân máy kim loại bạc, ống kính 50 mm và nắp bảo vệ.',
+  ],
+  [
+    26,
+    'Đồng hồ thông minh',
+    'Đồng hồ',
+    '0.08',
+    '0.01',
+    2850,
+    'Mặt tròn, dây đeo trắng, kèm đế sạc.',
+  ],
+]
+// Reconcile successful on-chain creations even after a browser refresh.
+const include = { seller: { select: { wallet: true, name: true } } }
+export async function confirm(db, row, log) {
+  const tx = await rpc.getTransaction(log.transactionHash)
+  const args = creation(row)
+  if (
+    !tx ||
+    tx.to?.toLowerCase() !== chain.target.toLowerCase() ||
+    tx.from.toLowerCase() !== admin ||
+    tx.data !== chain.interface.encodeFunctionData('create', args)
+  )
+    return false
+  await db.listing.update({
+    where: { id: row.id },
+    data: { status: 'OPEN', lot: Number(log.args.id), run, tx: tx.hash },
+  })
+  return true
+}
+export async function bootstrap(db, password) {
+  const demo = await db.user.upsert({
+    where: { email: 'seller@bidora.local' },
+    create: { name: 'Bidora Studio', email: 'seller@bidora.local', password, wallet: seller },
+    update: {},
+  })
+  await db.user.updateMany({ where: { admin: true }, data: { wallet: admin } })
+  for (const u of await db.user.findMany({ where: { admin: false, wallet: { not: null } } }))
+    await register(u.wallet)
+  const creations = await chain.queryFilter(chain.filters.Created())
+  for (const [i, title, category, floor, deposit, mins, description] of samples) {
+    const key = 'sample-' + run + '-' + i
+    const row = await db.listing.upsert({
+      where: { id: key },
+      update: {},
+      create: {
+        id: key,
+        product: randomUUID(),
+        sellerId: demo.id,
+        title,
+        category,
+        description,
+        image: '/lots/' + i + '.jpg',
+        floor,
+        deposit,
+        minutes: mins + ',60,60',
+        run,
+      },
+      include,
+    })
+    if (row.lot) continue
+    const previous = creations.find((e) => e.args.request === id(key))
+    if (previous) await confirm(db, row, previous)
+    else {
+      const receipt = await (await chain.create(...creation(row))).wait()
+      await confirm(db, row, receipt.logs[0])
+    }
+  }
+}
+export function logEntry(e) {
+  const data = Object.fromEntries(e.fragment.inputs.map((k, i) => [k.name, String(e.args[i])]))
+  return { ...data, type: e.eventName, hash: e.transactionHash, block: e.blockNumber }
+}
+export async function snapshot(db) {
+  const [head, events, fees] = await Promise.all([
+    rpc.getBlock('latest'),
+    chain.queryFilter('*'),
+    chain.penalties(),
+  ])
+  const created = events.filter((e) => e.eventName === 'Created')
+  for (const row of await db.listing.findMany({
+    where: { status: { in: ['PENDING', 'RELIST'] } },
+    include,
+  })) {
+    const event = created.find((e) => e.args.request === id(row.id))
+    if (event) await confirm(db, row, event)
+  }
+  const rows = await db.listing.findMany({
+    where: { run, status: 'OPEN' },
+    include,
+    orderBy: { lot: 'asc' },
+  })
+  const lots = await Promise.all(
+    rows.map(async (row) => {
+      const l = await chain.lot(row.lot)
+      const { sellerId, reason, ...publicRow } = row
+      if (row.image.startsWith('data:')) publicRow.image = '/api/image/' + row.id
+      return {
+        ...publicRow,
+        bidEnd: Number(l.bidEnd),
+        revealEnd: Number(l.revealEnd),
+        payEnd: Number(l.payEnd),
+        state: Number(l.state),
+        bids: Number(l.bids),
+        opened: Number(l.opened),
+        winner: l.winner === ZeroAddress ? null : l.winner,
+        best: String(l.best),
+      }
+    }),
+  )
+  return {
+    run,
+    lots,
+    events: events.filter((e) => e.fragment && e.eventName !== 'Registered').map(logEntry),
+    block: head.number,
+    clock: await chainTime(head),
+    penalties: String(fees),
+  }
+}
+// Hardhat's virtual timestamp keeps moving between blocks, even after a time jump.
+export async function chainTime(head) {
+  const offset = Number(await rpc.send('evm_increaseTime', [0]))
+  return Math.max(head.timestamp, Math.floor(Date.now() / 1000) + offset)
+}
