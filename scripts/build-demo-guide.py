@@ -150,5 +150,8 @@ for idx, (title, blocks) in enumerate(pages):
                 for run in p.runs: run.italic = True
 
 out = ROOT / 'docs' / 'Huong-dan-demo-5-tinh-nang-blockchain.docx'
+for element in [doc.styles.element, doc.element]:
+    for border in list(element.iter(qn('w:pBdr'))):
+        border.getparent().remove(border)
 doc.save(out)
 print(out)
