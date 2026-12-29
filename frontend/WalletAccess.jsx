@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { chooseWallet, eq, eth, short, useApp } from './core'
-import { nonceWarning } from './nonce.js'
+import { nonceWarning, parseNonce } from './nonce.js'
 import { Wallet, CircleCheck, CircleAlert } from 'lucide-react'
 
 function EthAmount({ wei }) {
@@ -42,8 +42,9 @@ export default function WalletAccess() {
           method: 'eth_getTransactionCount',
           params: [addr, 'pending'],
         })
-        if (active && Number(pending) !== info.nonce)
-          warn(nonceWarning(info.nonce, Number(pending)))
+        const count = parseNonce(pending)
+        if (active && count !== null && count !== info.nonce)
+          warn(nonceWarning(info.nonce, count))
       } catch {
         if (active) {
           setAddress('')

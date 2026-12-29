@@ -23,6 +23,32 @@ test('accepts current nonce including zero and detects changes in both direction
   await assert.rejects(check({ eth_getTransactionCount: '0x9' }), /MetaMask báo 9/)
   await assert.rejects(check({ eth_getTransactionCount: null }), /Không đọc được/)
 })
+test('supports numeric and decimal counts without treating malformed values as zero', async () => {
+  for (const value of [0, 0n, '0', '0x00', '0X0'])
+    assert.equal(await check({ eth_getTransactionCount: value }, { latest: 0, nonce: 0 }), 0)
+  for (const value of [10, 10n, '10', '0x0a'])
+    assert.equal(await check({ eth_getTransactionCount: value }), 10)
+  for (const value of [false, [], '', ' ', '0x', '1e1', '-1', 0.2, '9007199254740992'])
+    await assert.rejects(check({ eth_getTransactionCount: value }, { latest: 0, nonce: 0 }), /Không đọc được/)
+})
+test('missing pending count requires a matching pinned count and unchanged Hardhat state', async () => {
+  const zero = { ...state, latest: 0, nonce: 0 }
+  function probe(pinned, updates = {}, pending = '0x') {
+    const mm = { request: async ({ method, params }) => ({
+      eth_chainId: '0x7a69', eth_accounts: [state.address],
+      eth_getBlockByNumber: { hash: state.hash },
+      eth_getTransactionCount: params[1] === '0xf' ? pinned : pending,
+    })[method] }
+    return checkedNonce(mm, state.address, 'demo', zero, async () => ({ ...zero, ...updates }))
+  }
+  assert.equal(await probe('0x0'), 0)
+  assert.equal(await probe(0, {}, null), 0)
+  await assert.rejects(probe(null), /Không đọc được/)
+  await assert.rejects(probe(1), /MetaMask báo 1/)
+  await assert.rejects(probe(0, {}, '0x1'), /MetaMask báo 1/)
+  for (const change of [{nonce:1}, {latest:1}, {hash:'other'}, {run:'other'}, {address:'other'}, {block:16}])
+    await assert.rejects(probe(0,change), /đã thay đổi/)
+})
 test('does not sign on wrong network, different local chain, wallet switch or pending tx', async () => {
   await assert.rejects(check({ eth_chainId: '0x1' }), /hai mạng/)
   await assert.rejects(check({ eth_getBlockByNumber: null }), /hai mạng/)

@@ -259,7 +259,7 @@ export async function transact(config, expected, method, ...args) {
     throw Error('Không tìm thấy hợp đồng. Kiểm tra RPC của mạng 31337 và tải lại trang.')
   const status = () => api('wallet?address=' + signer.address)
   const request = await c[method].populateTransaction(...args)
-  const nonce = await checkedNonce(mm, signer.address, config.run, await status())
+  const nonce = await checkedNonce(mm, signer.address, config.run, await status(), status)
   // Always leave signing to the wallet. Never retry a transfer or bid automatically.
   try {
     const response = await signer.sendTransaction({ ...request, nonce })
