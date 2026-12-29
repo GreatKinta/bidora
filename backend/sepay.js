@@ -1,3 +1,4 @@
+import { webhookNow, timely } from './webhook-clock.js'
 import express from 'express'
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { z } from 'zod'
@@ -60,7 +61,6 @@ function signed(req) {
   const signature = req.get('X-SePay-Signature') || ''
   if (
     !/^\d{10}$/.test(timestamp) ||
-    Math.abs(Date.now() / 1000 - Number(timestamp)) > 300 ||
     !/^sha256=[a-f0-9]{64}$/.test(signature) ||
     !Buffer.isBuffer(req.body)
   )
@@ -163,6 +163,14 @@ export function sepayRoutes({ app, db, auth }) {
     async (req, res) => {
       if (!live) return res.sendStatus(503)
       if (!signed(req)) return res.sendStatus(401)
+      let now
+      try {
+        now = await webhookNow()
+      } catch {
+        console.warn('SePay: unable to confirm UTC, retry requested')
+        return res.sendStatus(503)
+      }
+      if (!timely(req.get('X-SePay-Timestamp'), now)) return res.sendStatus(401)
       let e
       try {
         e = eventSchema.parse(JSON.parse(req.body.toString('utf8')))

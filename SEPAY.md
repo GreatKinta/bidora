@@ -39,7 +39,7 @@ SEPAY_SECRET='KHOA_HMAC_CUA_WEBHOOK'
 SEPAY_ENABLED=true
 ```
 
-Chạy lại `docker compose up -d --wait`. Kiểm tra `/health` trả enabled true và tunnel báo Healthy. Đây chỉ là kiểm tra kết nối, chưa xác nhận đã nhận tiền. Giữ máy và Docker chạy, bật đồng bộ giờ hệ thống.
+Chạy lại `docker compose up -d --wait`. Kiểm tra `/health` trả enabled true và tunnel báo Healthy. Đây chỉ là kiểm tra kết nối, chưa xác nhận đã nhận tiền. Giữ máy và Docker chạy, bật đồng bộ giờ hệ thống. Bidora kiểm tra chữ ký trước, rồi đối chiếu thời gian ký trong cửa sổ 5 phút với giờ UTC từ tiêu đề Date qua HTTPS của my.sepay.vn và www.google.com. Không gửi thông tin giao dịch tới hai nguồn giờ. Khi hai nguồn lệch nhau quá 5 giây hoặc không truy cập được sau khi hết bộ nhớ đệm 60 giây, webhook trả 503 để SePay gửi lại. Thời hạn QR vẫn dùng đồng hồ máy chủ. Bài kiểm thử tích hợp SePay cần mạng để đọc hai nguồn giờ.
 
 ## 4. Đối soát
 

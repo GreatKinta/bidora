@@ -10,7 +10,13 @@ import { ethers } from 'ethers'
 import { seal, unseal } from '../frontend/backup.js'
 execFileSync(
   process.execPath,
-  ['--test', 'scripts/policy.test.js', 'scripts/backup.test.js', 'scripts/orders.test.js'],
+  [
+    '--test',
+    'scripts/webhook-clock.test.js',
+    'scripts/policy.test.js',
+    'scripts/backup.test.js',
+    'scripts/orders.test.js',
+  ],
   {
     stdio: 'inherit',
   },
@@ -231,7 +237,8 @@ async function main() {
     assert.equal((await other('me')).walletInfo.vnd, '0')
     await admin('bank/review', { ...base, number: o.number, approved: true }, 403)
     async function hook(id, patch = {}, age = 0, key = env.SEPAY_SECRET) {
-      const stamp = String(Math.floor(Date.now() / 1000) - age)
+      const { webhookNow } = await import('../backend/webhook-clock.js')
+      const stamp = String(Math.floor((await webhookNow()) / 1000) - age)
       const body = JSON.stringify(
         {
           id,
