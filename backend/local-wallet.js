@@ -47,7 +47,9 @@ export function localWallet({ app, auth, fail, db }) {
     if (swap && (!req.body.swap || u.kyc !== 'OK' || localAddress(u)))
       fail('Đã có ví. Cần gửi yêu cầu đổi ví hợp lệ.')
     if (
-      (await db.oldWallet.findUnique({ where: { address: wallet } })) ||
+      (await db.oldWallet.findFirst({
+        where: { address: wallet, ...(swap ? { userId: { not: u.id } } : {}) },
+      })) ||
       (await db.user.findFirst({ where: { wallet } }))
     )
       fail('Địa chỉ thử nghiệm đã được dùng.')

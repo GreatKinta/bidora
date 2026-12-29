@@ -374,11 +374,11 @@ function App() {
                     ? 'Ký bằng ví thử nghiệm · Hardhat 31337'
                     : 'Tạo ví thử nghiệm để nhận 10 ETH'
                   : 'Ví ngoài · Cần MetaMask hoặc duyệt đổi ví'
-                : 'Ký bằng tiện ích MetaMask'}
+                : 'Ký bằng MetaMask · Địa chỉ liên kết giữ nguyên'}
             </span>
-            {local && !me.localAvailable && (
-              <button className="link" onClick={() => go('account/security')}>
-                Đổi ví
+            {local && !me.localAvailable && !me.admin && (
+              <button className="link" onClick={() => go('account/wallet')}>
+                Quản lý ví
               </button>
             )}
           </div>

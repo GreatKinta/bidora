@@ -42,3 +42,9 @@ Bài thử trình duyệt tách khỏi Test.cmd. Để kiểm tra thủ công, l
 - Kiểm tra yêu cầu tua thiếu xác nhận, bản xem trước cũ sau khi có giá mới, quyền tạo mẫu, tạo lặp và khôi phục chuỗi sau khi tạo mẫu.
 - Kiểm tra mã hàm RPC không hợp lệ trả lỗi, không tạo khối, hàm đọc hợp lệ vẫn hoạt động. Mô phỏng lỗi StackOverflow bằng hàm giả để kiểm tra việc gọi lại khi đổi khối.
 - Kiểm tra giao diện trên bản sao Docker ở 390 px và màn hình máy tính. So sánh biên lai với tiền đã nộp, tiền hoàn, gas và khối rút. Thử in PDF, chuyển tab xét duyệt, tạo lại mẫu, hủy và xác nhận tua.
+
+## Quản lý ví
+
+- Kiểm tra chữ ký từ ví MetaMask mô phỏng, yêu cầu đổi sang Hardhat rồi liên kết lại từng ví. Địa chỉ chỉ đổi sau khi Admin duyệt KYC.
+- Kiểm tra từ chối ví cũ của tài khoản khác, hủy yêu cầu trước KYC, chặn hủy sau khi gửi, hiển thị số dư riêng và lịch sử đổi ví.
+- Kiểm tra giao diện 390 px và máy tính, cảnh báo sai địa chỉ và ẩn nút rút khi hợp đồng không có tiền ghi có. Việc chuyển chế độ ký giữ nguyên địa chỉ tài khoản.

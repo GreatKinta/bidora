@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { api, useApp, linkWallet, transact, short, date, eth } from './core'
+import { api, useApp, short, date } from './core'
 import { ShieldCheck, LockKeyhole, FileCheck2 } from 'lucide-react'
 export function fileData(file) {
   if (!file?.size) return ''
@@ -215,9 +215,8 @@ function Review({ person: p }) {
     </article>
   )
 }
-export function Security({ passwordOnly = false }) {
-  const { me, act, busy, now, config, link, local } = useApp()
-  const [lost, setLost] = useState(false)
+export function Security({ passwordOnly = false, manage }) {
+  const { me, act, busy, now, link, local } = useApp()
   if (passwordOnly)
     return (
       <section className="panel stack">
@@ -308,54 +307,11 @@ export function Security({ passwordOnly = false }) {
           ) : (
             <>
               <p className="success">Email, hồ sơ và ví đã xác minh.</p>
-              <details hidden={local && me.localAvailable}>
-                <summary>Yêu cầu đổi ví</summary>
-                <div className="stack compact">
-                  <p>
-                    Hoàn tất nghĩa vụ và rút hết tiền trước khi chuyển sang ví mới.{' '}
-                    {local
-                      ? 'Gửi yêu cầu cấp địa chỉ Hardhat rồi nộp lại KYC.'
-                      : 'Chọn ví mới trong MetaMask, ký và nộp lại KYC.'}{' '}
-                    Tiền cũ không chuyển theo.
-                  </p>
-                  <label className="check">
-                    <input
-                      type="checkbox"
-                      checked={lost}
-                      onChange={(e) => setLost(e.target.checked)}
-                    />{' '}
-                    Tôi đã mất quyền truy cập ví cũ
-                  </label>
-                  <button
-                    disabled={busy}
-                    className="btn light"
-                    onClick={() =>
-                      act(
-                        () =>
-                          local
-                            ? api('local/link', { swap: true, lost })
-                            : linkWallet(null, true, lost),
-                        'Hãy nộp hồ sơ xác minh lại',
-                      )
-                    }
-                  >
-                    {local ? 'Yêu cầu ví Hardhat mới' : 'Ký bằng ví mới'}
-                  </button>
-                </div>
-              </details>
+              <button className="btn light" onClick={manage}>
+                Quản lý ví và đổi địa chỉ
+              </button>
             </>
           )}
-          {me.oldWallets.map((w) => (
-            <button
-              key={w.address}
-              className="btn light"
-              onClick={() =>
-                act(() => transact(config, w.address, 'withdraw'), 'Đã rút bằng ví cũ')
-              }
-            >
-              Rút với ví cũ {short(w.address)}
-            </button>
-          ))}
         </section>
       </div>
       <div className="stack">

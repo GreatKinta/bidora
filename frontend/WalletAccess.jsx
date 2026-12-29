@@ -3,7 +3,7 @@ import { chooseWallet, eq, eth, short, useApp } from './core'
 import { nonceWarning, parseNonce } from './nonce.js'
 import { Wallet, CircleCheck, CircleAlert } from 'lucide-react'
 
-function EthAmount({ wei }) {
+export function EthAmount({ wei }) {
   const amount = eth(wei)
   const [whole, fraction] = amount.split('.')
   const text =
@@ -15,11 +15,13 @@ function EthAmount({ wei }) {
   return <b title={amount + ' ETH'}>{text} ETH</b>
 }
 
-export default function WalletAccess() {
-  const { me, act, busy, walletKey, block, local } = useApp()
+export default function WalletAccess({ manage }) {
+  const { me, act, busy, walletKey, block, local, changeMode, go } = useApp()
   const [address, setAddress] = useState('')
   const [warning, warn] = useState('')
   const info = me.walletInfo
+  const old = me.oldWallets.some((w) => eq(w.address, address))
+  const open = manage || (() => go('account/wallet'))
   const match = eq(me.wallet, address)
   useEffect(() => {
     if (local) return
@@ -43,8 +45,7 @@ export default function WalletAccess() {
           params: [addr, 'pending'],
         })
         const count = parseNonce(pending)
-        if (active && count !== null && count !== info.nonce)
-          warn(nonceWarning(info.nonce, count))
+        if (active && count !== null && count !== info.nonce) warn(nonceWarning(info.nonce, count))
       } catch {
         if (active) {
           setAddress('')
@@ -67,10 +68,7 @@ export default function WalletAccess() {
     act(async () => {
       const selected = await chooseWallet()
       setAddress(selected)
-      if (me.wallet && !eq(me.wallet, selected))
-        throw Error(
-          'Hãy chọn riêng ví ' + short(me.wallet) + ' cho ' + location.host + ' trong MetaMask.',
-        )
+      if (me.wallet && !eq(me.wallet, selected)) return false
     }, message)
   return (
     <div className="walletBox">
@@ -79,7 +77,7 @@ export default function WalletAccess() {
           <div>
             <small className="row">
               <Wallet size={15} />
-              Số dư ví Hardhat
+              Số dư ví liên kết · {me.localAvailable ? 'Hardhat tích hợp' : 'MetaMask'}
             </small>
             <EthAmount wei={info.wei} />
           </div>
@@ -95,11 +93,6 @@ export default function WalletAccess() {
           </div>
         </div>
       )}
-      {me.demoWallet && (
-        <small>
-          Ví demo #{me.id} · Để dùng MetaMask, nhập đúng ví thử này theo hướng dẫn trong DEMO.md.
-        </small>
-      )}
       {local ? (
         <div className={me.localAvailable ? 'success' : 'notice'}>
           {me.localAvailable
@@ -108,14 +101,22 @@ export default function WalletAccess() {
                 short(me.wallet) +
                 ' · Xác nhận trực tiếp trên Bidora. Chỉ dùng ETH thử nghiệm.'
               : 'Liên kết ví Hardhat sau khi xác minh email.'
-            : 'Địa chỉ này cần MetaMask. Để đổi địa chỉ, mở Xác minh & bảo mật và gửi yêu cầu cho Admin.'}
+            : 'Ví đang liên kết cần MetaMask.'}
+          {!me.localAvailable && (
+            <button className="link" onClick={() => changeMode('metamask')}>
+              {' '}
+              Ký bằng MetaMask
+            </button>
+          )}
         </div>
       ) : (
         <div className={(match && me.ready && !warning ? 'success' : 'notice') + ' stack compact'}>
           <div className="between">
             <span className="row">
               {match && !warning ? <CircleCheck size={16} /> : <CircleAlert size={16} />}
-              {address ? 'Ví đang kết nối ' + short(address) : 'Chưa thấy ví kết nối'}
+              {address
+                ? 'MetaMask đang chọn ' + short(address) + (old ? ' · Ví cũ' : '')
+                : 'Chưa thấy ví kết nối'}
               {match && me.ready && (me.admin ? ' · Khớp ví Admin' : ' · Khớp tài khoản')}
             </span>
             <button className="link" disabled={busy} onClick={select}>
@@ -124,9 +125,24 @@ export default function WalletAccess() {
           </div>
           {warning && <span role="alert">{warning}</span>}
           {me.wallet && !match && (
-            <span>
-              Chọn riêng ví {short(me.wallet)} cho {location.host} trên mạng Bidora Hardhat.
-            </span>
+            <>
+              <span>
+                Bidora đang dùng {short(me.wallet)}. Chọn MetaMask chỉ đổi cách ký. Để ký bằng tiện
+                ích, chọn đúng địa chỉ này trên mạng Hardhat 31337.
+              </span>
+              <div className="walletActions">
+                {me.localAvailable && (
+                  <button className="btn dark" disabled={busy} onClick={() => changeMode('local')}>
+                    Dùng Hardhat tích hợp
+                  </button>
+                )}
+                {!me.admin && (
+                  <button className="link" onClick={open}>
+                    {old ? 'Liên kết lại ví cũ' : 'Quản lý ví'}
+                  </button>
+                )}
+              </div>
+            </>
           )}
           {!me.ready && (
             <span>

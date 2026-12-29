@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { Wallet, Plus, Clock3, ArrowRight } from 'lucide-react'
 import { api, useApp, cats, eq, short, code, eth, Empty, Copy } from './core'
+import WalletManager from './WalletManager'
 import WalletAccess from './WalletAccess'
 import { Card } from './Market'
 import { Inbox } from './Orders'
@@ -96,9 +97,24 @@ export function Account() {
   const { me, local, link, go, act, tx, lots, events, busy, block, penalties, fees } = useApp()
   const { config, param, now } = useApp()
   const [tab, set] = useState(
-    param === 'security' ? 'Xác minh & bảo mật' : param === 'orders' ? 'Đơn hàng' : '',
+    param === 'wallet' && !me.admin
+      ? 'Quản lý ví'
+      : param === 'security'
+        ? 'Xác minh & bảo mật'
+        : param === 'orders'
+          ? 'Đơn hàng'
+          : '',
   )
-  const mine = events.filter((e) => eq(e.wallet, me.wallet))
+  const openTab = (t) => {
+    set(t)
+    requestAnimationFrame(() =>
+      document.querySelector('.accountChips')?.scrollIntoView({ block: 'start' }),
+    )
+  }
+  const manage = () => openTab('Quản lý ví')
+  const mine = events.filter(
+    (e) => eq(e.wallet, me.wallet) || me.oldWallets.some((w) => eq(e.wallet, w.address)),
+  )
   const bids = lots.filter((l) =>
     mine.some((e) => e.type === 'Committed' && Number(e.id) === l.lot),
   )
@@ -120,7 +136,15 @@ export function Account() {
         'Giao dịch',
         'Bảo mật',
       ]
-    : ['Sản phẩm của tôi', 'Đã đặt giá', 'Đơn hàng', 'Xác minh & bảo mật', 'Uy tín', 'Giao dịch']
+    : [
+        'Sản phẩm của tôi',
+        'Đã đặt giá',
+        'Đơn hàng',
+        'Quản lý ví',
+        'Xác minh & bảo mật',
+        'Uy tín',
+        'Giao dịch',
+      ]
   return (
     <section className="stack">
       <div className="between">
@@ -139,7 +163,7 @@ export function Account() {
         </div>
         {me.wallet ? (
           <span className="row">
-            <Wallet size={17} />
+            <Wallet size={17} /> <small>Ví đang sử dụng</small>
             <Copy value={me.wallet} />
           </span>
         ) : (
@@ -147,17 +171,17 @@ export function Account() {
             {local ? 'Tạo ví Hardhat' : 'Liên kết MetaMask'}
           </button>
         )}
-        {!me.admin && (
+        {!me.admin && me.balance !== '0' && (
           <button
             className="btn primary"
-            disabled={busy || me.balance === '0'}
+            disabled={busy}
             onClick={() => act(() => tx('withdraw'), 'Đã rút về ví')}
           >
-            {me.balance === '0' ? 'Chưa có tiền để rút' : 'Rút ' + eth(me.balance) + ' ETH'}
+            {'Rút ' + eth(me.balance) + ' ETH'}
           </button>
         )}
       </div>
-      <WalletAccess />
+      <WalletAccess manage={manage} />
       {!me.ready && !me.admin && (
         <div className="notice between">
           <span>
@@ -255,10 +279,12 @@ export function Account() {
           </button>
         ))}
       </div>
-      {tab === 'Đơn hàng' ? (
+      {tab === 'Quản lý ví' && !me.admin ? (
+        <WalletManager verify={() => openTab('Xác minh & bảo mật')} />
+      ) : tab === 'Đơn hàng' ? (
         <Inbox />
       ) : ['Xác minh & bảo mật', 'Duyệt KYC', 'Bảo mật'].includes(tab) ? (
-        <Security passwordOnly={tab === 'Bảo mật'} />
+        <Security manage={manage} passwordOnly={tab === 'Bảo mật'} />
       ) : tab === 'Uy tín' ? (
         <Violations />
       ) : tab === 'Giao dịch' ? (

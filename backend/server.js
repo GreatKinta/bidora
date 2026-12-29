@@ -235,7 +235,27 @@ app.get(
       walletInfo: await walletInfo(u.wallet),
       localAvailable: localAddress(u),
       demoWallet: !!u.wallet && u.wallet === demo(u).address.toLowerCase(),
-      oldWallets: await db.oldWallet.findMany({ where: { userId: u.id } }),
+      oldWallets: await Promise.all(
+        (await db.oldWallet.findMany({ where: { userId: u.id } })).map(async ({ address }) => {
+          const [info, balance, legacyBalance] = await Promise.all([
+            walletInfo(address),
+            chain.balance(address),
+            legacy ? legacy.balance(address) : 0n,
+          ])
+          return {
+            address,
+            localAvailable: localAddress({ ...u, wallet: address }),
+            ...info,
+            balance: String(balance),
+            legacyBalance: String(legacyBalance),
+          }
+        }),
+      ),
+      walletChanges: await db.walletChange.findMany({
+        where: { userId: u.id },
+        orderBy: { id: 'desc' },
+        select: { previous: true, next: true, approvedAt: true },
+      }),
       history: await db.incident.findMany({
         where: u.admin ? {} : { userId: u.id },
         orderBy: { stamp: 'desc' },
@@ -256,8 +276,19 @@ app.get(
     })
   },
 )
+app.post('/api/wallet/cancel', auth, async (req, res) => {
+  const { id, pendingWallet } = req.user
+  if (!pendingWallet || pendingWallet !== req.body.address) fail('Yêu cầu không còn hiệu lực.')
+  const { count } = await db.user.updateMany({
+    where: { id, pendingWallet, kyc: 'OK' },
+    data: { pendingWallet: null, lost: false, nonce: null, expires: null },
+  })
+  if (!count) fail('Hồ sơ đã gửi Admin hoặc đã được xử lý.')
+  res.json({ ok: true })
+})
 app.post('/api/challenge', auth, async (req, res) => {
   const wallet = getAddress(req.body.wallet)
+  if (req.user.pendingWallet) fail('Bạn đang có yêu cầu đổi ví. Hãy hoàn tất xác minh trước.')
   const swap = req.body.swap && req.user.wallet && req.user.emailOk && req.user.kyc === 'OK'
   if (req.user.admin || (req.user.wallet && getAddress(req.user.wallet) !== wallet && !swap))
     fail('Tài khoản đã có ví khác.')
@@ -278,9 +309,11 @@ app.post('/api/link', auth, async (req, res) => {
   const u = await db.user.findUnique({ where: { id: req.user.id } })
   const wallet = getAddress(req.body.wallet).toLowerCase()
   const swap = u.nonce?.includes('Đề nghị đổi ví #') && !!u.wallet && u.wallet !== wallet
+  const former = await db.oldWallet.findUnique({ where: { address: wallet } })
   if (
     u.admin ||
-    (await db.oldWallet.findUnique({ where: { address: wallet } })) ||
+    u.pendingWallet ||
+    (former && (!swap || former.userId !== u.id)) ||
     [config.admin, config.treasury, config.service].includes(wallet) ||
     (u.wallet && u.wallet !== wallet && !swap)
   )
@@ -296,7 +329,7 @@ app.post('/api/link', auth, async (req, res) => {
   )
     fail('Chữ ký không hợp lệ hoặc đã hết hạn.')
   const changed = await db.user.updateMany({
-    where: { id: u.id, nonce: u.nonce },
+    where: { id: u.id, nonce: u.nonce, wallet: u.wallet, pendingWallet: null, kyc: u.kyc },
     data: {
       ...(swap ? { pendingWallet: wallet, lost: req.body.lost === true } : { wallet }),
       nonce: null,

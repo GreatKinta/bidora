@@ -509,6 +509,52 @@ async function main() {
   assert.equal((await stranger('me')).wallet, swap.wallet)
   assert((await stranger('me')).demoWallet)
   assert.equal(await rpc.getBalance(swap.wallet), ethers.parseEther('10'))
+  const current = await stranger('me')
+  assert.equal(current.walletChanges.length, 1)
+  assert.equal(current.oldWallets[0].address, fresh.address.toLowerCase())
+  assert.equal(current.oldWallets[0].localAvailable, false)
+  assert.equal(current.oldWallets[0].wei, String(await rpc.getBalance(fresh.address)))
+  assert.equal(current.oldWallets[0].balance, '0')
+  assert.equal((await other('me')).oldWallets[0].balance, String(ethers.parseEther('0.9')))
+  await user('wallet?address=' + fresh.address, undefined, 403)
+  const returnTo = { wallet: fresh.address, swap: true }
+  const forbidden = await other('challenge', returnTo)
+  await other('link', { ...returnTo, signature: await fresh.signMessage(forbidden.nonce) }, 400)
+  const reuse = async () => {
+    const { nonce } = await stranger('challenge', returnTo)
+    await stranger('link', { ...returnTo, signature: await fresh.signMessage(nonce) })
+  }
+  await reuse()
+  await stranger('challenge', returnTo, 400)
+  await stranger('wallet/cancel', { address: swap.wallet }, 400)
+  await stranger('wallet/cancel', { address: fresh.address.toLowerCase() })
+  assert.equal((await stranger('me')).pendingWallet, null)
+  await reuse()
+  const identity = {
+    fullName: 'Demo Test',
+    number: '000000000010',
+    dob: '2001-01-01',
+    photos: [image, image, image],
+  }
+  await stranger('identity', identity)
+  await stranger('wallet/cancel', { address: fresh.address.toLowerCase() }, 400)
+  assert.equal((await stranger('me')).wallet, swap.wallet)
+  await admin('kyc', { id: guest, approve: true })
+  const restored = await stranger('me')
+  assert.equal(restored.wallet, fresh.address.toLowerCase())
+  assert.equal(restored.oldWallets.length, 1)
+  assert.equal(restored.oldWallets[0].address, swap.wallet)
+  assert.equal(restored.oldWallets[0].localAvailable, true)
+  assert.equal(await c.verified(swap.wallet), false)
+  assert.equal(await c.verified(fresh.address), true)
+  await stranger('local/link', { swap: true })
+  await stranger('identity', identity)
+  await admin('kyc', { id: guest, approve: true })
+  assert.equal((await stranger('me')).wallet, swap.wallet)
+  assert.equal((await stranger('me')).walletChanges.length, 3)
+  console.log(
+    'PASS wallet history, balance isolation, cancellation, MetaMask and Hardhat reactivation',
+  )
   await sendLocal(user, 'withdraw', [])
   assert.equal((await user('me')).balance, '0')
   await sendLocal(user, 'withdraw', [], 0n, { from: config.treasury }, 403)

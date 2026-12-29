@@ -58,6 +58,14 @@ model Identity {
   payload String
   updated DateTime @updatedAt
 }
+model WalletChange {
+  id Int @id @default(autoincrement())
+  userId Int
+  previous String
+  next String
+  approvedAt DateTime @default(now())
+  @@index([userId, id])
+}
 model OldWallet {
   address String @id
   userId Int

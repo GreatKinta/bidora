@@ -192,6 +192,7 @@ export function access({ db, key, fail, auth, admin, app, session, getMarket }) 
       fail('Hồ sơ đã xử lý hoặc thiếu lý do từ chối.')
     const m = await getMarket(true)
     const swap = approve && u.pendingWallet
+    let returning = false
     if (swap) {
       const outstanding = m.lots.some(
         (l) =>
@@ -225,15 +226,22 @@ export function access({ db, key, fail, auth, admin, app, session, getMarket }) 
         fail('Hãy rút hết số dư trước khi đổi ví.')
       if (
         (await db.user.findFirst({ where: { wallet: swap } })) ||
-        (await db.oldWallet.findUnique({ where: { address: swap } }))
+        (await db.oldWallet.findFirst({ where: { address: swap, userId: { not: id } } }))
       )
         fail('Ví đã được sử dụng.')
       await send('permissions', u.wallet, false, 0, 0)
     }
     const updated = await db.$transaction(async (t) => {
-      if (swap) await t.oldWallet.create({ data: { address: u.wallet, userId: id } })
+      if (swap) {
+        const prior = await t.oldWallet.findUnique({ where: { address: swap } })
+        if (prior && prior.userId !== id) fail('Ví thuộc tài khoản khác.')
+        returning = !!prior
+        if (prior) await t.oldWallet.delete({ where: { address: swap } })
+        await t.oldWallet.create({ data: { address: u.wallet, userId: id } })
+        await t.walletChange.create({ data: { userId: id, previous: u.wallet, next: swap } })
+      }
       return t.user.update({
-        where: { id, kyc: 'PENDING' },
+        where: { id, kyc: 'PENDING', wallet: u.wallet, pendingWallet: u.pendingWallet },
         data: {
           kyc: approve ? 'OK' : 'REJECTED',
           kycNote: note,
@@ -245,7 +253,7 @@ export function access({ db, key, fail, auth, admin, app, session, getMarket }) 
         },
       })
     })
-    if (swap) await fund(swap)
+    if (swap && !returning) await fund(swap)
     await register(updated)
     await mail(
       u.email,

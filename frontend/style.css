@@ -1304,3 +1304,75 @@ summary {
     margin-bottom: 12px;
   }
 }
+
+.accountChips {
+  scroll-margin-top: 110px;
+}
+.walletCards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(390px, 100%), 1fr));
+  gap: 16px;
+}
+.walletHub .between,
+.walletActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+.walletHub .btn,
+.walletBox .btn {
+  white-space: normal;
+  height: auto;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+.walletCard .mono {
+  font-size: 13px;
+  align-self: start;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-align: left;
+  max-width: 100%;
+  word-break: break-all;
+}
+.walletCard.currentWallet {
+  border-color: #89cebc;
+  background: linear-gradient(140deg, #f1fcf8, #fff 70%);
+}
+.walletKind {
+  color: #475569;
+  background: #f0f3f6;
+  border-radius: 24px;
+  font-size: 12px;
+  padding: 6px 12px;
+  font-weight: 600;
+}
+.currentWallet .walletKind {
+  color: #065f46;
+  background: #d5f7eb;
+}
+.walletAmounts {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.walletAmounts > div {
+  display: grid;
+  gap: 5px;
+  flex: 1 1 150px;
+  overflow-wrap: anywhere;
+}
+.walletAmounts b {
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+}
+.walletChange {
+  border-top: 1px solid var(--line);
+  padding-top: 15px;
+}
+.walletActions:empty {
+  display: none;
+}
