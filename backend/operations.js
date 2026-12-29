@@ -60,8 +60,10 @@ export function operations({ db, app, fail, auth, getMarket, sync }) {
       .max(4096)
       .regex(/^[A-Za-z0-9+/=]+$/)
       .parse(req.body.cipher)
-    if (digest === ZeroHash || (await chain.offers(n, u.wallet)).order)
-      fail('Đã cam kết hoặc mã không hợp lệ.')
+    const { digest: previous } = await chain.offers(n, u.wallet)
+    if (digest === ZeroHash || digest === previous) fail('Cam kết mới không hợp lệ.')
+    if ((req.body.previous ?? ZeroHash) !== previous)
+      fail('Giá đã thay đổi. Tải lại trang trước khi cập nhật.')
     const name = key + ':' + u.wallet + ':' + digest
     const saved = await db.backup.upsert({
       where: { id: name },
@@ -74,12 +76,13 @@ export function operations({ db, app, fail, auth, getMarket, sync }) {
   app.get('/api/backup/:lot', auth, async (req, res) => {
     const { n, key, u } = await context(req)
     if (!u.wallet) fail('Chưa liên kết ví.')
-    const { digest } = await chain.offers(n, u.wallet)
+    const { digest: current } = await chain.offers(n, u.wallet)
+    const digest = req.query.digest ? hash.parse(req.query.digest) : current
     const saved = await db.backup.findFirst({
       where: { id: key + ':' + u.wallet + ':' + digest, owner: u.id },
     })
     if (!saved) fail('Không có bản sao cho cam kết này.', 404)
-    res.set('Cache-Control', 'no-store').json({ cipher: saved.cipher, digest })
+    res.set('Cache-Control', 'no-store').json({ cipher: saved.cipher, digest, current })
   })
   app.get('/api/seller/:lot', async (req, res) => {
     const row = await db.listing.findFirst({

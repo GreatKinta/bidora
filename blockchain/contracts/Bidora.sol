@@ -74,6 +74,9 @@ contract Bidora {
     mapping(uint => Lot) private lots;
     mapping(uint => mapping(address => Offer)) public offers;
 
+    // Append-only storage: existing lots start with zero revisions.
+    mapping(uint => uint) public revisions;
+    event BidUpdated(uint indexed id,address indexed wallet,bytes32 previous,bytes32 digest);
     event Registered(address indexed wallet);
     event Created(uint indexed id, bytes32 indexed product, bytes32 indexed request, address seller, bytes32 terms);
     event Committed(uint indexed id,address indexed wallet);
@@ -126,8 +129,20 @@ contract Bidora {
         require(block.timestamp<l.bidEnd && msg.value==l.deposit,"time or deposit");
         require(digest!=0 && offers[id][msg.sender].order==0,"duplicate");
         ticket(id,msg.sender,digest,proof);
-        offers[id][msg.sender]=Offer(digest,++l.bids,false,false);
+        offers[id][msg.sender]=Offer(digest,++l.bids + revisions[id],false,false);
         emit Committed(id,msg.sender);
+    }
+    function updateBid(uint id,bytes32 previous,bytes32 digest,bytes calldata proof) external {
+        Lot storage l=lots[id];
+        Offer storage o=offers[id][msg.sender];
+        require(verified[msg.sender] && msg.sender!=l.seller && buyLock[msg.sender]<=block.timestamp,"ineligible");
+        require(l.state==State.Live && paused[id]==0 && block.timestamp<l.bidEnd,"inactive");
+        require(o.order!=0 && !o.revealed && o.digest==previous,"stale bid");
+        require(digest!=0 && digest!=previous,"invalid digest");
+        ticket(id,msg.sender,digest,proof);
+        o.digest=digest;
+        o.order=l.bids + ++revisions[id];
+        emit BidUpdated(id,msg.sender,previous,digest);
     }
     function reveal(uint id,uint price,bytes32 salt) external {
         Lot storage l=lots[id];

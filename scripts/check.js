@@ -344,6 +344,29 @@ async function main() {
   )
   const stalePreview = await admin('advance', { lot, preview: true })
   await bid(lot)
+  const route = 'backup/' + lot
+  const initialBid = await other(route)
+  const newOffer = { tag: lot + ':' + c.target, price: '3', salt: ethers.id('new salt') }
+  const digest = ethers.keccak256(
+    ethers.AbiCoder.defaultAbiCoder().encode(
+      ['uint256', 'address', 'uint256', 'address', 'uint256', 'bytes32'],
+      [31337, c.target, lot, signer(9).address, ethers.parseEther(newOffer.price), newOffer.salt],
+    ),
+  )
+  const payload = {
+    digest,
+    cipher: await seal(newOffer, 'buyer-password'),
+    previous: initialBid.digest,
+  }
+  const revision = await other(route, payload)
+  assert.deepEqual(await other(route), initialBid)
+  await sendLocal(other, 'updateBid', [lot, initialBid.digest, digest, revision.proof])
+  assert.equal((await other(route)).digest, digest)
+  assert.equal((await other(route + '?digest=' + initialBid.digest)).cipher, initialBid.cipher)
+  await user(route + '?digest=' + initialBid.digest, undefined, 404)
+  await other(route, { ...payload, digest: ethers.id('stale') }, 400)
+  assert.equal((await c.lot(lot)).bids, 1n)
+  console.log('PASS pending and confirmed bid backups, stale updates, signer and history isolation')
   const during = { wallet: signer(11).address, swap: true }
   const activeChallenge = await other('challenge', during)
   await other(

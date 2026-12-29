@@ -97,11 +97,17 @@ Với từng tài khoản mới:
 4. Đổi sang Admin trên cả web và MetaMask. Vào **Quản trị → Duyệt sản phẩm**. Kiểm tra sản phẩm, địa chỉ ví D, giá và cọc. Muốn demo từ chối, nhập lý do, bấm **Từ chối**, sau đó người bán chọn **Sửa và gửi duyệt lại**.
 5. Admin bấm **Duyệt và mở phiên**, ký **Confirm / Xác nhận** trên MetaMask. Vào **Hồ sơ → Xem phiên**. Ghi lại mã phiên thật và sao chép URL để mở lại nhanh khi đổi vai.
 
+### Nâng cấp dữ liệu demo cũ
+
+Khi cập nhật từ V2 cũ, dùng `docker compose up -d --build --wait` để cập nhật cả chain và app. Trên Hardhat cục bộ, node phát lại lịch sử, nhận diện đúng mã V2 gốc với bộ ví demo, thay mã thực thi tại cùng địa chỉ và ghi một khối nâng cấp vào nhật ký. Các ô lưu trữ cũ được giữ nguyên. Cách này chỉ dành cho Hardhat. Không dùng bản node cũ để đọc volume đã nâng cấp. V1 giữ nguyên quy tắc cũ.
+
 ## 5. Bán thành công, giữ tiền và giao hàng
 
 1. Trong phiên vừa tạo, A đặt 1.2 ETH, B đặt 1.5 ETH, C đặt 1.8 ETH. Từng người nhập mật khẩu sao lưu riêng từ 10 ký tự, bấm **Lưu tệp mở giá**, giữ riêng JSON rồi bấm **Cam kết và cọc**. Xác nhận 0.2 ETH trong MetaMask. Kiểm tra đã ghi 3 cam kết.
+   - Trước hạn, A chọn **Cập nhật giá kín**, nhập 1.4 ETH, đặt mật khẩu sao lưu, lưu tệp mới và xác nhận giao dịch. Ví chỉ trả gas. Số người đặt vẫn là 3. Có thể thử giảm xuống 1.3 ETH. Mỗi lần sửa sẽ tính lại thứ tự ưu tiên khi bằng giá.
+   - Mở **Lịch sử giá của tôi**, chọn khối và dùng mật khẩu tương ứng để xem giá. Chọn **Hiện tại** để tải lại tệp có hiệu lực. Nếu từ chối ký hoặc giao dịch thất bại, bỏ tệp của lần thử đó và giữ tệp của giao dịch thành công cuối cùng.
 2. Admin chọn **Demo · Tua tới mốc tiếp theo** để xem trước hạn của **riêng phiên đang xem**. Bấm **Giữ nguyên** để hủy, hoặc **Xác nhận tua** sau khi kiểm tra. Nếu có khối mới, hãy xem lại danh sách. Kiểm tra Mailpit có nhắc mở giá. Nếu dùng phiên kéo dài trên 1 giờ, có thể quan sát cả nhắc trước hạn 1 giờ và 15 phút bằng cách chờ đồng hồ chạy bình thường.
-3. A và B nạp đúng JSON. C dùng mật khẩu và **Khôi phục từ bản sao lưu**. Mỗi người chọn **Xác nhận mở giá** rồi ký. Kiểm tra màn hình đã mở 3/3. Không tua trước khi xong.
+3. A thử tệp cũ để thấy cảnh báo rồi nạp tệp mới nhất. B nạp đúng JSON. C dùng mật khẩu và **Khôi phục từ bản sao lưu**. Mỗi người chọn **Xác nhận mở giá** rồi ký. Kiểm tra màn hình đã mở 3/3. Không tua trước khi xong.
 4. Admin tua lần hai và chọn **Chốt kết quả**. C kiểm tra email thanh toán, nhập người nhận, số điện thoại và địa chỉ giả, thanh toán thêm 1.6 ETH. Hợp đồng giữ 1.8 ETH. A và B **Nhận lại cọc** rồi rút từ trang tài khoản.
 5. D mở **Đơn hàng**, vào đúng phiên, chọn **Gửi mã vận đơn**. Nhập hãng, mã minh họa và địa chỉ nhận trả hàng. Admin chọn **Xác nhận bàn giao**, sau đó **Xác nhận giao thành công**. Mỗi thao tác cần nhập nội dung xác nhận.
 6. C chọn **Đã nhận và đồng ý giải ngân** và xác nhận bằng ví. Hoặc Admin tua 48 giờ sau khi giao nếu không có tranh chấp. Kiểm tra D được ghi có **1.764 ETH**, quỹ nhận **0.036 ETH**. D bấm rút bằng ví D. C đánh giá người bán 1–5 sao.

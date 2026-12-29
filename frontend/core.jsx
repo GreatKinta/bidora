@@ -219,6 +219,7 @@ export async function transact(config, expected, method, ...args) {
     const status = await api('wallet?address=' + expected)
     const labels = {
       create: 'Mở phiên',
+      updateBid: 'Cập nhật giá kín · Không cọc thêm',
       commit: 'Cam kết và đặt cọc',
       reveal: 'Công khai giá',
       pay: 'Thanh toán',

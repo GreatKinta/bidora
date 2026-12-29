@@ -38,6 +38,10 @@ module.exports = function persistentChain(dir) {
         await rpc(e.method, e.params)
         continue
       }
+      if(e.upgrade){
+        await rpc('hardhat_setCode',e.upgrade)
+        checks.pending.delete(e.upgrade[0])
+      }
       if(e.clock)await shift(e.clock)
       await rpc('evm_setNextBlockTimestamp', [Number(e.timestamp)])
       try {
@@ -60,7 +64,7 @@ module.exports = function persistentChain(dir) {
     console.log('Bidora restored block', Number(tip.number))
     let queue = Promise.resolve()
     let broken = false
-    async function execute({ method, params = [] }) {
+    async function execute({ method, params = [] }, upgrade) {
       if (broken) throw Error('Bidora: journal unavailable. Restart the chain.')
       if (method === 'bidora_status') return { run, block: Number(tip.number) }
       if(method==='eth_call')return checks.call(params,tip.hash)
@@ -85,13 +89,14 @@ module.exports = function persistentChain(dir) {
       checks.clear()
       let result, failure
       try {
+        if(upgrade)await rpc('hardhat_setCode',upgrade)
         if(clock)await shift(clock)
         result = await rpc(method, params)
       } catch (err) {
         failure = err
       }
       try {
-        if(clock&&failure)throw failure
+        if((clock||upgrade)&&failure)throw failure
         if (balance) {
           if (!failure) save.run(JSON.stringify({ method, params }))
         } else {
@@ -102,7 +107,7 @@ module.exports = function persistentChain(dir) {
               throw Error('Unexpected block sequence')
             const { number, timestamp, stateRoot, receiptsRoot } = block
             save.run(JSON.stringify({
-              clock, method, params: mine ? [] : params, number, timestamp, stateRoot, receiptsRoot,
+              clock, upgrade, method, params: mine ? [] : params, number, timestamp, stateRoot, receiptsRoot,
               blockHash: block.hash, hash: block.transactions[0], reverted: !!failure,
               offset: Number(await rpc('evm_increaseTime', [0])),
             }))
@@ -119,6 +124,14 @@ module.exports = function persistentChain(dir) {
       }
       if (failure) throw failure
       return result
+    }
+    // Startup only, never expose arbitrary code changes over JSON-RPC.
+    // Persist the exact runtime alongside its mined block for deterministic replay.
+    for(const [address,data] of checks.pending){
+      const runtime=await rpc('eth_call',[{data},'latest'])
+      if(runtime.length<1000)throw Error('Missing Bidora runtime')
+      await execute({method:'evm_mine'},[address,runtime])
+      checks.pending.delete(address)
     }
     class JournalProvider extends ProviderWrapper {
       request(args) {

@@ -1,10 +1,13 @@
-const { Interface } = require('ethers')
+const { Interface, keccak256 } = require('ethers')
 const { createHash } = require('node:crypto')
 
 // Limit this optimization to exact Bidora deployments with no fallback or receive.
 // Never inspect or rewrite signed transactions, overrides, or other contracts.
 module.exports = function callCheck(rpc) {
   const contracts = new Map()
+  const pending = new Map()
+  // Only the original local V2 runtime with the three standard demo roles.
+  const original = '0xcbead64ed13f17cb167fb726a7c456bce75bc14c6a1fea376434c8981524664d'
   const versions = [
     require('../.local/contract.json'),
     require('../.local/contractV1.json'),
@@ -21,10 +24,22 @@ module.exports = function callCheck(rpc) {
     if (!hash) return
     const tx = await rpc('eth_getTransactionByHash', [hash])
     if (tx?.to || !tx?.input) return
-    const version = versions.find((a) => tx.input.startsWith(a.bytecode))
-    if (!version) return
+    let version = versions.find((a) => tx.input.startsWith(a.bytecode))
     const receipt = await rpc('eth_getTransactionReceipt', [hash])
     if (receipt?.status !== '0x1' || !receipt.contractAddress) return
+    const address = receipt.contractAddress.toLowerCase()
+    if (!version) {
+      if (
+        tx.input.length <= 194 ||
+        keccak256(tx.input.slice(0, -192)) !==
+          '0xebffc01b85e6ede88b726a1376bcee46dead7e722863f291468d5e8bc71d63c7'
+      )
+        return
+      const code = await rpc('eth_getCode', [address, 'latest'])
+      if (keccak256(code) !== original) return
+      version = versions[0]
+      pending.set(address, version.bytecode + tx.input.slice(-192))
+    }
     const selectors = new Set()
     new Interface(version.abi).forEachFunction((f) => selectors.add(f.selector))
     contracts.set(receipt.contractAddress.toLowerCase(), { selectors, version })
@@ -70,6 +85,7 @@ module.exports = function callCheck(rpc) {
   }
   return {
     call,
+    pending,
     async observe(hash) {
       try {
         await observe(hash)

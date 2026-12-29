@@ -21,6 +21,46 @@ describe('Bidora V2 – custody, moderation and delivery', () => {
   const ship = (a, x = 0) => c.connect(reg).shipping(1, a, x, note)
   const mod = (a) => c.connect(reg).moderate(1, a, note)
   const commit = async (w, d) => c.connect(w).commit(1, d, await signature(w, d), { value })
+  it('replaces a sealed bid without another deposit and ranks by final commitment', async () => {
+    const seal = (w, price) =>
+      ethers.keccak256(
+        ethers.AbiCoder.defaultAbiCoder().encode(
+          ['uint256', 'address', 'uint256', 'address', 'uint256', 'bytes32'],
+          [31337, c.target, 1, w.address, eth(price), note],
+        ),
+      )
+    const high = seal(buyer, '4'),
+      last = seal(buyer, '3')
+    const update = async (prev, d) =>
+      c.connect(buyer).updateBid(1, prev, d, await signature(buyer, d))
+    await assert.rejects(update(ethers.ZeroHash, high))
+    await commit(buyer, hash)
+    await assert.rejects(update(hash, hash))
+    await assert.rejects(update(hash, ethers.ZeroHash))
+    await assert.rejects(c.connect(buyer).updateBid(1, hash, high, '0x'))
+    await assert.rejects(
+      c.connect(buyer).updateBid(1, hash, high, await signature(buyer, high), { value }),
+    )
+    await update(hash, high)
+    await commit(loser, seal(loser, '3'))
+    await assert.rejects(update(hash, last))
+    await update(high, last)
+    assert.equal((await c.lot(1)).bids, 2n)
+    assert.equal(await ethers.provider.getBalance(c.target), 2n * value)
+    assert.equal((await c.offers(1, loser.address)).order, 3n)
+    assert.equal((await c.offers(1, buyer.address)).order, 4n)
+    await at(l.bidEnd)
+    await assert.rejects(update(last, high))
+    await assert.rejects(c.connect(buyer).reveal(1, eth('4'), note))
+    await c.connect(buyer).reveal(1, eth('3'), note)
+    await c.connect(loser).reveal(1, eth('3'), note)
+    assert.equal((await c.lot(1)).winner, loser.address)
+    await at(l.revealEnd)
+    await c.finalize(1)
+    await c.connect(buyer).refund(1)
+    assert.equal(await c.balance(buyer.address), value)
+    assert.equal(await c.penalties(), 0n)
+  })
   async function open(other = false) {
     await commit(buyer, hash)
     if (other) await commit(loser, note)
@@ -101,6 +141,10 @@ describe('Bidora V2 – custody, moderation and delivery', () => {
     await mod(12)
     const first = await c.paused(1)
     await assert.rejects(commit(loser, hash), /inactive/)
+    await assert.rejects(
+      c.connect(buyer).updateBid(1, hash, note, await signature(buyer, note)),
+      /inactive/,
+    )
     await at(first + 3600n)
     await mod(13)
     assert.equal((await c.lot(1)).bidEnd, l.bidEnd + 3600n)

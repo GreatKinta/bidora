@@ -74,6 +74,7 @@ export function localWallet({ app, auth, fail, db, switchWallet }) {
       ![
         'create',
         'commit',
+        'updateBid',
         'reveal',
         'pay',
         'finalize',
@@ -109,7 +110,7 @@ export function localWallet({ app, auth, fail, db, switchWallet }) {
     } else if (!withdrawal) {
       if (!args[0] || Boolean(old) !== args[0] <= BigInt(offset) || args[0] > (await c.count()))
         fail('Sai phiên.')
-      if (name === 'commit' && (u.admin || !u.emailOk || u.kyc !== 'OK'))
+      if (['commit', 'updateBid'].includes(name) && (u.admin || !u.emailOk || u.kyc !== 'OK'))
         fail('Cần hoàn tất KYC.', 403)
     }
     await guard()

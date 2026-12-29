@@ -64,6 +64,8 @@ async function load() {
   return contract.connect(adminSigner)
 }
 export const chain = await load()
+// Refuse a stale node instead of offering transactions its runtime cannot process.
+await chain.revisions(0)
 export const offset = legacy ? Number(await legacy.count()) : 0
 if (offset && (await chain.count()) === 0n)
   await (await chain.connect(serviceSigner).startAfter(offset)).wait()

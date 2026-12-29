@@ -4,6 +4,7 @@ import { receipt } from '../shared/receipt'
 
 const methods = {
   create: 'Mở phiên',
+  updateBid: 'Cập nhật giá kín',
   commit: 'Cam kết và nộp cọc',
   reveal: 'Mở giá',
   finalize: 'Chốt phiên',

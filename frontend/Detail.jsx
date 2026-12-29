@@ -30,6 +30,7 @@ const names = {
   Moderated: 'Xử lý đơn',
   Fake: 'Xác minh hàng giả',
   Created: 'Mở phiên',
+  BidUpdated: 'Cập nhật giá kín',
   Committed: 'Đã cam kết',
   Revealed: 'Mở giá',
   Paid: 'Đã thanh toán',
@@ -155,6 +156,98 @@ export function Ledger() {
     </section>
   )
 }
+function downloadBid(lot, wallet, data, hash) {
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }))
+  a.download = 'Bidora-' + lot + '-' + wallet.slice(0, 8) + '-' + hash.slice(2, 10) + '.json'
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000)
+}
+
+function PrivateBids({ l, mine, tag }) {
+  const { config, me, act, busy } = useApp()
+  const [password, setPassword] = useState('')
+  const [index, select] = useState(0)
+  const [opened, show] = useState(null)
+  const versions = mine.filter((e) => e.type === 'Committed' || e.type === 'BidUpdated').reverse()
+  const previous = versions[index - 1]?.previous
+  async function read() {
+    const r = await api('backup/' + l.lot + (previous ? '?digest=' + previous : ''))
+    if (versions[0].digest && r.current !== versions[0].digest)
+      throw Error('Giá đã thay đổi. Tải lại trang.')
+    const data = await unseal(r.cipher, password, tag)
+    if (digest(config, l.lot, me.wallet, data.price, data.salt) !== r.digest)
+      throw Error('Bản sao không khớp.')
+    show({ data, hash: r.digest })
+    setPassword('')
+    return false
+  }
+  return (
+    <details
+      onToggle={(e) => {
+        if (!e.currentTarget.open) {
+          setPassword('')
+          show(null)
+        }
+      }}
+    >
+      <summary>Lịch sử giá của tôi · {versions.length - 1} lần cập nhật</summary>
+      <div className="stack">
+        <label>
+          Chọn cam kết
+          <select
+            disabled={busy}
+            value={index}
+            onChange={(e) => {
+              select(Number(e.target.value))
+              show(null)
+              setPassword('')
+            }}
+          >
+            {versions.map((v, i) => (
+              <option key={v.hash} value={i}>
+                {i ? 'Đã thay thế' : 'Hiện tại'} · Khối {v.block} · {date(v.stamp)}
+              </option>
+            ))}
+          </select>
+        </label>
+        {opened ? (
+          <>
+            <b>Giá kín · {opened.data.price} ETH</b>
+            {!index ? (
+              <button
+                className="btn light"
+                onClick={() => downloadBid(l.lot, me.wallet, opened.data, opened.hash)}
+              >
+                Tải lại tệp mở giá
+              </button>
+            ) : (
+              <p>Giá cũ chỉ để đối chiếu, không thể dùng để mở giá.</p>
+            )}
+            <button className="link" onClick={() => show(null)}>
+              Ẩn giá
+            </button>
+          </>
+        ) : (
+          <>
+            <label>
+              Mật khẩu của bản sao lưu này
+              <input
+                type="password"
+                autoComplete="off"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </label>
+            <button className="btn light" disabled={busy || !password} onClick={() => act(read)}>
+              Xem giá kín
+            </button>
+          </>
+        )}
+      </div>
+    </details>
+  )
+}
 function Bid({ l, logs }) {
   const { config, me, link, setDialog, act, tx, now, busy, go } = useApp()
   const p = phase(l, now),
@@ -172,6 +265,9 @@ function Bid({ l, logs }) {
     l.lot,
     me?.wallet,
   ].join(':')
+  const updating = has('Committed') && !l.legacy
+  const [editing, edit] = useState(false)
+  const [previous, setPrevious] = useState('')
   async function backup() {
     if (!/^\d{1,9}(\.\d{1,18})?$/.test(price) || parseEther(price) < parseEther(l.floor))
       throw Error('Giá phải đạt mức khởi điểm. Dùng dấu chấm thập phân.')
@@ -180,19 +276,26 @@ function Bid({ l, logs }) {
     if (!l.legacy) {
       const hash = digest(config, l.lot, me.wallet, price, s)
       const cipher = await seal(data, pass)
-      const response = await api('backup/' + l.lot, { digest: hash, cipher })
+      const old = updating ? (await api('backup/' + l.lot)).digest : undefined
+      if (updating) {
+        const changes = mine.filter((e) => e.type === 'BidUpdated')
+        if (changes.length && changes.at(-1).digest !== old)
+          throw Error('Giá đã thay đổi. Tải lại trang.')
+      }
+      const response = await api('backup/' + l.lot, { digest: hash, cipher, previous: old })
+      setPrevious(old)
       const checked = await unseal(response.cipher, pass, tag)
       if (digest(config, l.lot, me.wallet, checked.price, checked.salt) !== hash)
         throw Error('Sao lưu không khớp.')
       proofSet(response.proof)
     }
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(
-      new Blob([JSON.stringify({ tag, price, salt: s })], { type: 'application/json' }),
+    downloadBid(
+      l.lot,
+      me.wallet,
+      data,
+      digest(l.legacy ? config.legacy : config, l.lot, me.wallet, price, s),
     )
-    a.download = 'Bidora-' + l.lot + '-' + me.wallet.slice(0, 8) + '.json'
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000)
+    setPass('')
     setSalt(s)
     save(true)
   }
@@ -210,7 +313,9 @@ function Bid({ l, logs }) {
           new BrowserProvider(window.ethereum),
         ).offers(l.lot, me.wallet)
     if (offer.digest !== digest(contract, l.lot, me.wallet, b.price, b.salt))
-      throw Error('Tệp không khớp cam kết.')
+      throw Error(
+        'Tệp không khớp cam kết hiện tại. Hãy dùng tệp của lần đặt giá thành công cuối cùng.',
+      )
     setPrice(b.price)
     setSalt(b.salt)
   }
@@ -256,14 +361,28 @@ function Bid({ l, logs }) {
       {p === 0 &&
         (me.admin || owner ? (
           <p>Ví quản trị và người bán không được đặt giá.</p>
-        ) : has('Committed') ? (
-          <p className="success">Đã gửi cam kết. Giữ tệp bí mật để mở giá đúng hạn.</p>
+        ) : has('Committed') && !editing ? (
+          <>
+            <p className="success">Đã gửi cam kết. Giữ tệp bí mật để mở giá đúng hạn.</p>
+            {updating && (
+              <>
+                <p>
+                  Đã cọc {l.deposit} ETH. Bạn có thể tăng hoặc giảm giá trước hạn. Chỉ cam kết cuối
+                  cùng có hiệu lực.
+                </p>
+                <button className="btn primary" disabled={busy} onClick={() => edit(true)}>
+                  Cập nhật giá kín
+                </button>
+              </>
+            )}
+          </>
         ) : (
           <>
             <label>
-              Giá kín của bạn (ETH)
+              {updating ? 'Giá kín mới (ETH)' : 'Giá kín của bạn (ETH)'}
               <input
                 value={price}
+                disabled={busy}
                 inputMode="decimal"
                 placeholder={'Tối thiểu ' + l.floor}
                 onChange={(e) => {
@@ -274,11 +393,18 @@ function Bid({ l, logs }) {
               />
             </label>
             <p>Không mở đúng hạn sẽ mất toàn bộ cọc. Hãy giữ tệp hoặc mật khẩu sao lưu.</p>
+            {updating && (
+              <p className="notice">
+                Chỉ trả phí mạng. Giữ tệp cũ đến khi cập nhật thành công. Nếu bằng giá, ưu tiên cam
+                kết cuối được xác nhận sớm hơn.
+              </p>
+            )}
             {!l.legacy && !saved && (
               <label>
                 Mật khẩu sao lưu riêng
                 <input
                   type="password"
+                  disabled={busy}
                   autoComplete="new-password"
                   value={pass}
                   onChange={(e) => setPass(e.target.value)}
@@ -307,25 +433,59 @@ function Bid({ l, logs }) {
                   onClick={() =>
                     act(
                       () =>
-                        tx(
-                          'commit',
-                          l.lot,
-                          digest(l.legacy ? config.legacy : config, l.lot, me.wallet, price, salt),
-                          ...(l.legacy ? [] : [proof]),
-                          {
-                            value: parseEther(l.deposit),
-                          },
-                        ),
-                      'Đã đặt cọc và gửi cam kết',
+                        updating
+                          ? tx(
+                              'updateBid',
+                              l.lot,
+                              previous,
+                              digest(config, l.lot, me.wallet, price, salt),
+                              proof,
+                            )
+                          : tx(
+                              'commit',
+                              l.lot,
+                              digest(
+                                l.legacy ? config.legacy : config,
+                                l.lot,
+                                me.wallet,
+                                price,
+                                salt,
+                              ),
+                              ...(l.legacy ? [] : [proof]),
+                              {
+                                value: parseEther(l.deposit),
+                              },
+                            ),
+                      updating
+                        ? 'Đã cập nhật giá. Hãy dùng tệp mới nhất để mở giá.'
+                        : 'Đã đặt cọc và gửi cam kết',
                     )
                   }
                 >
-                  Cam kết và cọc {l.deposit} ETH
+                  {updating
+                    ? 'Xác nhận cập nhật · Không cọc thêm'
+                    : 'Cam kết và cọc ' + l.deposit + ' ETH'}
                 </button>
               </>
             )}
+            {updating && (
+              <button
+                className="btn light"
+                disabled={busy}
+                onClick={() => {
+                  edit(false)
+                  save(false)
+                  setSalt('')
+                  setPrice('')
+                  setPass('')
+                }}
+              >
+                Hủy chỉnh sửa
+              </button>
+            )}
           </>
         ))}
+      {updating && !editing && <PrivateBids l={l} mine={mine} tag={tag} />}
       {p === 1 &&
         (has('Revealed') ? (
           <span className="success">Mở giá thành công.</span>
@@ -520,14 +680,33 @@ export function Detail() {
             <p>Phí sàn 2% do người bán chịu · Hợp đồng giữ tiền đến khi hoàn tất.</p>
           )}
           {me?.ready && <WalletAccess />}
-          <Bid l={l} logs={logs} key={String(me?.id) + ':' + l.lot + ':' + p + ':' + walletKey} />
+          <Bid
+            l={l}
+            logs={logs}
+            key={
+              String(me?.id) +
+              ':' +
+              l.lot +
+              ':' +
+              p +
+              ':' +
+              walletKey +
+              ':' +
+              logs.filter(
+                (e) => eq(e.wallet, me?.wallet) && ['Committed', 'BidUpdated'].includes(e.type),
+              ).length
+            }
+          />
           <Order key={String(me?.id) + ':' + l.lot + ':' + l.stage} l={l} />
           <details>
             <summary>Quy tắc đấu giá kín</summary>
             <p>
-              Mỗi ví đặt một lần. Giá hợp lệ cao nhất thắng, bằng giá thì ưu tiên cam kết trước.
-              Người thắng trả giá đã mở trừ cọc. Không mở giá hoặc không thanh toán đúng hạn sẽ mất
-              toàn bộ tiền cọc vào quỹ. Người thua hợp lệ nhận lại cọc rồi rút về ví.
+              {l.legacy
+                ? 'Mỗi ví đặt một lần.'
+                : 'Mỗi ví cọc một lần và có thể cập nhật giá trước hạn. Chỉ mở được cam kết cuối cùng.'}{' '}
+              Giá hợp lệ cao nhất thắng. Nếu bằng giá, ưu tiên cam kết có hiệu lực được xác nhận
+              trước. Người thắng trả giá đã mở trừ cọc. Không mở giá hoặc không thanh toán đúng hạn
+              sẽ mất toàn bộ tiền cọc vào quỹ. Người thua hợp lệ nhận lại cọc rồi rút về ví.
             </p>
           </details>
         </div>
