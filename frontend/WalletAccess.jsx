@@ -16,16 +16,28 @@ export function EthAmount({ wei }) {
 }
 
 export default function WalletAccess({ manage }) {
-  const { me, act, busy, walletKey, block, local, changeMode, go } = useApp()
+  const { me, act, busy, walletKey, local, changeMode, go } = useApp()
   const [address, setAddress] = useState('')
   const [warning, warn] = useState('')
+  const [attempt, retry] = useState(0)
+  const [checking, setChecking] = useState(false)
   const info = me.walletInfo
+  const nonce = info?.nonce
   const old = me.oldWallets.some((w) => eq(w.address, address))
   const open = manage || (() => go('account/wallet'))
   const match = eq(me.wallet, address)
   useEffect(() => {
     if (local) return
     let active = true
+    setChecking(true)
+    setAddress('')
+    warn('')
+    // Bound passive reads only. Never resend or time out a signing request.
+    const timer = setTimeout(() => {
+      active = false
+      setChecking(false)
+      warn('MetaMask phản hồi chậm. Mở tiện ích để kiểm tra yêu cầu đang chờ, rồi thử lại.')
+    }, 8000)
     async function readAccount() {
       const mm = window.ethereum
       try {
@@ -34,8 +46,9 @@ export default function WalletAccess({ manage }) {
         const addr = accounts?.[0] || ''
         setAddress(addr)
         warn('')
-        if (!eq(addr, me.wallet) || !info) return
+        if (!eq(addr, me.wallet) || nonce == null) return
         const chain = await mm.request({ method: 'eth_chainId' })
+        if (!active) return
         if (Number(chain) !== 31337) {
           if (active) warn('Hãy chuyển MetaMask sang mạng Bidora Hardhat (31337).')
           return
@@ -45,19 +58,23 @@ export default function WalletAccess({ manage }) {
           params: [addr, 'pending'],
         })
         const count = parseNonce(pending)
-        if (active && count !== null && count !== info.nonce) warn(nonceWarning(info.nonce, count))
+        if (active && count !== null && count !== nonce) warn(nonceWarning(nonce, count))
       } catch {
         if (active) {
           setAddress('')
           warn('Chưa đọc được thông tin MetaMask. Kiểm tra kết nối ví.')
         }
+      } finally {
+        clearTimeout(timer)
+        if (active) setChecking(false)
       }
     }
     readAccount()
     return () => {
       active = false
+      clearTimeout(timer)
     }
-  }, [local, walletKey, me.wallet, info, block])
+  }, [local, walletKey, me.wallet, nonce, attempt])
 
   const message = me.ready
     ? 'Địa chỉ ví đã khớp. Kiểm tra mạng Bidora Hardhat rồi thực hiện lại thao tác.'
@@ -67,7 +84,7 @@ export default function WalletAccess({ manage }) {
   const select = () =>
     act(async () => {
       const selected = await chooseWallet()
-      setAddress(selected)
+      retry((n) => n + 1)
       if (me.wallet && !eq(me.wallet, selected)) return false
     }, message)
   return (
@@ -113,18 +130,32 @@ export default function WalletAccess({ manage }) {
         <div className={(match && me.ready && !warning ? 'success' : 'notice') + ' stack compact'}>
           <div className="between">
             <span className="row">
-              {match && !warning ? <CircleCheck size={16} /> : <CircleAlert size={16} />}
-              {address
-                ? 'MetaMask đang chọn ' + short(address) + (old ? ' · Ví cũ' : '')
-                : 'Chưa thấy ví kết nối'}
-              {match && me.ready && (me.admin ? ' · Khớp ví Admin' : ' · Khớp tài khoản')}
+              {match && !checking && !warning ? (
+                <CircleCheck size={16} />
+              ) : (
+                <CircleAlert size={16} />
+              )}
+              {checking
+                ? 'Đang kiểm tra MetaMask…'
+                : address
+                  ? 'MetaMask đang chọn ' + short(address) + (old ? ' · Ví cũ' : '')
+                  : 'Chưa thấy ví kết nối'}
+              {!checking &&
+                match &&
+                me.ready &&
+                (me.admin ? ' · Khớp ví Admin' : ' · Khớp tài khoản')}
             </span>
-            <button className="link" disabled={busy} onClick={select}>
+            {warning && (
+              <button className="link" disabled={busy} onClick={() => retry((n) => n + 1)}>
+                Thử lại kết nối
+              </button>
+            )}
+            <button className="link" disabled={busy || checking} onClick={select}>
               Chọn lại ví MetaMask
             </button>
           </div>
           {warning && <span role="alert">{warning}</span>}
-          {me.wallet && !match && (
+          {me.wallet && !match && !checking && (
             <>
               <span>
                 Bidora đang dùng {short(me.wallet)}. Chọn MetaMask chỉ đổi cách ký. Để ký bằng tiện
