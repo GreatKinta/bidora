@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { seal, unseal } from '../frontend/backup.js'
+import { backupKey, seal, unseal } from '../frontend/backup.js'
 
 test('private recovery is bound to the original commitment context', async () => {
   const data = {
@@ -10,7 +10,10 @@ test('private recovery is bound to the original commitment context', async () =>
   }
   const pass = 'demo-backup-password'
   await assert.rejects(seal(data, 'short'))
-  const cipher = await seal(data, pass)
+  const key = await backupKey(pass)
+  assert.equal(key.extractable, false)
+  const cipher = await seal(data, key)
+  assert.deepEqual(await unseal(await seal(data, pass), key, data.tag), data)
   assert.notEqual(cipher, await seal(data, pass))
   assert(!atob(cipher).includes(data.salt))
   assert.deepEqual(await unseal(cipher, pass, data.tag), data)

@@ -218,7 +218,7 @@ export function Account() {
               ['Chờ duyệt', Object.values(counts).reduce((a, b) => a + b, 0)],
               [
                 'Đang diễn ra',
-                lots.filter((l) => !l.paused && l.state < 2 && now < l.payEnd).length,
+                lots.filter((l) => !l.paused && l.state === 0 && now < l.payEnd).length,
               ],
               ['Đã bán', stats.sales],
               ['Hoàn toàn bộ', stats.full],

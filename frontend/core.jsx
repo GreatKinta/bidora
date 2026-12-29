@@ -1,4 +1,4 @@
-import { outcome } from '../shared/orders.js'
+import { outcome, hasOrder } from '../shared/orders.js'
 import React, { useContext, createContext } from 'react'
 import {
   BrowserProvider,
@@ -75,6 +75,9 @@ export const phase = (l, t) =>
                   : t >= l.payEnd
                     ? 4
                     : 3
+export const auctionPhase = (l, t) => (hasOrder(l) ? 5 : phase(l, t))
+export const auctionLabels = phases.slice(0, 9)
+auctionLabels[5] = 'Đã kết thúc'
 export const deadline = (l, t) =>
   l.paused
     ? l.paused + 172800
@@ -105,12 +108,12 @@ export function Clock({ l }) {
     </span>
   )
 }
-export function Phase({ l }) {
-  const i = phase(l, useApp().now)
+export function Phase({ l, auction = false }) {
+  const i = (auction ? auctionPhase : phase)(l, useApp().now)
   return (
     <span className={'phase p' + i}>
       <i />
-      {phases[i]}
+      {auction ? auctionLabels[i] : phases[i]}
     </span>
   )
 }

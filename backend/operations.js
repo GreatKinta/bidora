@@ -1,8 +1,8 @@
-import { sold } from '../shared/orders.js'
+import { sold, hasOrder } from '../shared/orders.js'
 import { z } from 'zod'
 import { ZeroHash, id, parseEther } from 'ethers'
 import { photo } from './access.js'
-import { chain, send, ticket, run } from './chain.js'
+import { chain, legacy, send, ticket, run } from './chain.js'
 // Closed case files belong to the verified account even after an approved wallet rotation.
 async function accountAddresses(db, u) {
   const prior = await db.oldWallet.findMany({ where: { userId: u.id } })
@@ -29,11 +29,11 @@ const actions = {
   fake: 14,
 }
 export function operations({ db, app, fail, auth, getMarket, sync }) {
-  async function context(req) {
+  async function context(req, backup = false) {
     const n = z.coerce.number().int().positive().parse(req.params.lot)
     const m = await getMarket(true),
       l = m.lots.find((x) => x.lot === n)
-    if (!l || l.legacy) fail('Phiên không hỗ trợ thao tác này.')
+    if (!l || (l.legacy && !backup)) fail('Phiên không hỗ trợ thao tác này.')
     const u = req.user
     const addresses = await accountAddresses(db, u)
     const seller = walletOf(addresses, l.seller.wallet),
@@ -41,7 +41,7 @@ export function operations({ db, app, fail, auth, getMarket, sync }) {
     return { n, m, l, u, seller, buyer, admin: u.admin, key: run + ':' + n }
   }
   app.post('/api/backup/:lot', auth, async (req, res) => {
-    const { n, m, l, u, seller, key } = await context(req)
+    const { n, m, l, u, seller, key } = await context(req, true)
     if (
       !u.wallet ||
       u.kyc !== 'OK' ||
@@ -60,7 +60,8 @@ export function operations({ db, app, fail, auth, getMarket, sync }) {
       .max(4096)
       .regex(/^[A-Za-z0-9+/=]+$/)
       .parse(req.body.cipher)
-    const { digest: previous } = await chain.offers(n, u.wallet)
+    const { digest: previous } = await (l.legacy ? legacy : chain).offers(n, u.wallet)
+    if (l.legacy && previous !== ZeroHash) fail('Phiên cũ chỉ đặt giá một lần.')
     if (digest === ZeroHash || digest === previous) fail('Cam kết mới không hợp lệ.')
     if ((req.body.previous ?? ZeroHash) !== previous)
       fail('Giá đã thay đổi. Tải lại trang trước khi cập nhật.')
@@ -71,12 +72,12 @@ export function operations({ db, app, fail, auth, getMarket, sync }) {
       update: {},
     })
     if (saved.cipher !== cipher) fail('Không thể ghi đè bản sao.')
-    res.json({ cipher: saved.cipher, proof: await ticket(n, u.wallet, digest) })
+    res.json({ cipher: saved.cipher, proof: l.legacy ? null : await ticket(n, u.wallet, digest) })
   })
   app.get('/api/backup/:lot', auth, async (req, res) => {
-    const { n, key, u } = await context(req)
+    const { n, key, u, l } = await context(req, true)
     if (!u.wallet) fail('Chưa liên kết ví.')
-    const { digest: current } = await chain.offers(n, u.wallet)
+    const { digest: current } = await (l.legacy ? legacy : chain).offers(n, u.wallet)
     const digest = req.query.digest ? hash.parse(req.query.digest) : current
     const saved = await db.backup.findFirst({
       where: { id: key + ':' + u.wallet + ':' + digest, owner: u.id },
@@ -158,7 +159,8 @@ export function operations({ db, app, fail, auth, getMarket, sync }) {
     })
     res.json(
       own
-        .filter((l) => l.stage || l.paused || l.state === 4)
+        .filter(hasOrder)
+        .sort((a, b) => Number(b.state === 1) - Number(a.state === 1) || b.lot - a.lot)
         .map((l) => ({
           lot: l.lot,
           last: logs.find((r) => r.lot === l.lot),
@@ -197,7 +199,7 @@ export function operations({ db, app, fail, auth, getMarket, sync }) {
         data: { run, lot: n, kind, actor: u.id, note: description, image, stamp: m.clock, tx },
       })
     if (kind === 'address') {
-      allow(buyer && m.clock >= l.revealEnd && m.clock < l.payEnd && l.state < 2 && !l.paused)
+      allow(buyer && m.clock >= l.revealEnd && m.clock < l.payEnd && l.state === 1 && !l.paused)
       if (!/^[^·\n]{2,100} · [0-9]{9,12} · .{6,300}$/.test(note))
         fail('Hãy nhập tên, số điện thoại và địa chỉ giao hàng hợp lệ.')
       await log()

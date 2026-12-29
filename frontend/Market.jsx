@@ -19,7 +19,18 @@ import {
   ChevronsUpDown,
   Layers3,
 } from 'lucide-react'
-import { useApp, cats, phase, deadline, phases, code, Clock, Phase, EthIcon, Empty } from './core'
+import {
+  useApp,
+  cats,
+  auctionPhase as phase,
+  deadline,
+  auctionLabels as phases,
+  code,
+  Clock,
+  Phase,
+  EthIcon,
+  Empty,
+} from './core'
 const icons = [LayoutGrid, Laptop, Camera, Watch, Headphones, Bike, Shirt, Boxes]
 function Hero({ items }) {
   const [index, set] = useState(0)
@@ -88,7 +99,7 @@ export function Card({ l }) {
       />
       <div className={'picture picture' + l.lot}>
         <img src={l.image} alt={l.title} />
-        <Phase l={l} />
+        <Phase l={l} auction />
         <button
           aria-label={fav ? 'Bỏ lưu' : 'Lưu phiên'}
           aria-pressed={fav}
@@ -145,12 +156,16 @@ export default function Market() {
       (!status || phase(l, now) === Number(status)),
   )
   if (sort === 'time')
-    items.sort((a, b) => (deadline(a, now) || Infinity) - (deadline(b, now) || Infinity))
+    items.sort(
+      (a, b) =>
+        (a.state === 0 ? deadline(a, now) : Infinity) -
+        (b.state === 0 ? deadline(b, now) : Infinity),
+    )
   if (sort === 'new') items.reverse()
   if (sort === 'price') items.sort((a, b) => Number(a.floor) - Number(b.floor))
   const recentFirst = (a, b) =>
     Number(a.legacy) - Number(b.legacy) ||
-    Number(a.state >= 2) - Number(b.state >= 2) ||
+    Number(a.state > 0) - Number(b.state > 0) ||
     b.lot - a.lot
   if (sort === 'featured') items.sort(recentFirst)
   const active = lots.filter((l) => phase(l, now) < 2).sort(recentFirst)

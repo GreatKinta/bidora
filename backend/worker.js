@@ -90,7 +90,12 @@ export function worker({ db, getMarket }) {
           u,
           'remind-' + phase + '-' + slot + '-' + end,
           label,
-          'Hạn ' + time + ' (giờ Việt Nam trên Hardhat). Hãy mở Bidora để hoàn tất đúng hạn.',
+          'Hạn ' +
+            time +
+            ' (giờ Việt Nam trên Hardhat). ' +
+            (phase === 'pay'
+              ? 'Chốt kết quả nếu cần rồi vào Đơn hàng để thanh toán.'
+              : 'Hãy mở Bidora để hoàn tất đúng hạn.'),
           true,
         )
       }

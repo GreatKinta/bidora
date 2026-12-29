@@ -415,6 +415,18 @@ async function main() {
   assert.equal((await admin('market')).lots.find((l) => l.lot === final).advances.length, 1)
   await sendLocal(other, 'reveal', [final, ethers.parseEther('2'), ethers.ZeroHash])
   await next(final)
+  const inOrders = async (who) => (await who('inbox')).some((row) => row.lot === final)
+  assert.equal(await inOrders(other), false)
+  await other(
+    'orders/' + final,
+    { kind: 'address', note: 'Demo · 0123456789 · 123 demo shipping' },
+    403,
+  )
+  await sendLocal(admin, 'finalize', [final])
+  await admin('market?refresh=1')
+  for (const who of [admin, user, other]) assert.equal(await inOrders(who), true)
+  assert.equal(await inOrders(stranger), false)
+  console.log('PASS order visibility for winner, seller and admin only after finalization')
   const { proof } = await other('orders/' + final, {
     kind: 'address',
     note: 'Demo · 0123456789 · 123 demo shipping',

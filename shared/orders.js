@@ -1,3 +1,5 @@
+// Orders begin at on-chain finalization, even before the first shipping record.
+export const hasOrder = (l) => !l.legacy && !!l.winner && [1, 2, 3].includes(l.state)
 // V1 pays immediately. V2 credits sellers only on settlement.
 export const settled = (l) => (l.legacy ? l.state === 2 : l.stage === 7)
 export const sold = (l) => settled(l) && BigInt(l.best) > BigInt(l.refund)

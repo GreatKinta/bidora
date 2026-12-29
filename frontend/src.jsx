@@ -17,6 +17,7 @@ import { Context, useApp, api, Modal, Empty, linkWallet, transact } from './core
 import { walletError } from './wallet-errors.js'
 import { Passwords, Verify } from './Security'
 import Market from './Market'
+import { OrderPage } from './Orders'
 import { Detail, Ledger } from './Detail'
 import { Account, Sell } from './Account'
 
@@ -330,7 +331,10 @@ function App() {
       ...args,
     )
   }
+  // Ephemeral, non-exportable keys. A new login, wallet or chain gets a new vault.
+  const bidKeys = React.useMemo(() => new Map(), [me?.id, me?.wallet, config?.run])
   const value = {
+    bidKeys,
     ...market,
     walletKey,
     local,
@@ -352,7 +356,7 @@ function App() {
     error,
     setError,
   }
-  const protectedPage = ['account', 'sell'].includes(page)
+  const protectedPage = ['account', 'sell', 'order'].includes(page)
   return (
     <Context.Provider value={value}>
       <Header />
@@ -407,6 +411,8 @@ function App() {
           <Sell key={param} />
         ) : page === 'ledger' ? (
           <Ledger />
+        ) : page === 'order' ? (
+          <OrderPage key={me.id + ':' + param + ':' + me.wallet} />
         ) : page === 'lot' ? (
           <Detail key={param} />
         ) : (

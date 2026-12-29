@@ -26,7 +26,7 @@ Cổng 3080 phục vụ React và API Express. Cổng 8545 phục vụ Hardhat. 
 
 ## Lưu phiên và số dư qua lần khởi động
 
-Docker Compose dùng hai volume. `bidora_bidora-data` lưu tài khoản và hồ sơ. `bidora_bidora-chain` lưu nhật ký mạng Hardhat. Dùng `docker compose stop` rồi `docker compose up -d --wait` để dừng và mở lại. Khi sao lưu, dừng cả hai dịch vụ và sao lưu cả hai volume cùng lúc. Lệnh `docker compose down -v` xóa dữ liệu. Giữ riêng từng tệp JSON mở giá ở máy người tham gia.
+Docker Compose dùng hai volume. `bidora_bidora-data` lưu tài khoản và hồ sơ. `bidora_bidora-chain` lưu nhật ký mạng Hardhat. Dùng `docker compose stop` rồi `docker compose up -d --wait` để dừng và mở lại. Khi sao lưu, dừng cả hai dịch vụ và sao lưu cả hai volume cùng lúc. Lệnh `docker compose down -v` xóa dữ liệu. Nếu chọn tải JSON dự phòng, giữ tệp ở nơi riêng tư.
 
 Hardhat khôi phục các giao dịch, khoản cấp ETH và mốc tua giờ trước khi mở cổng RPC. Khi phát lại, hệ thống đối chiếu mã khối, mã giao dịch, trạng thái và biên nhận. Nếu phát hiện sai lệch, xem `docker compose logs --tail 50 chain app` và kiểm tra đúng cặp volume. Đồng hồ vẫn chạy trong thời gian máy tắt. Phiên có thể sang giai đoạn tiếp theo. Thời gian khởi động tăng theo số khối.
 
@@ -41,7 +41,8 @@ Phiên cũ mang nhãn **V1** và giữ nguyên hợp đồng, lịch sử, số 
 | Bước | Điều kiện và kết quả |
 |---|---|
 | Đăng ký và xác minh | OTP 6 số trong 5 phút, tối đa 5 lần nhập, gửi lại sau 60 giây. Một CCCD giả lập gắn với một người dùng và một ví hiện hành. Admin duyệt KYC ban đầu bằng số CCCD mô phỏng 12 chữ số. Không cần ảnh. Sau khi hoàn tất nghĩa vụ đang mở, đổi ví ngay trong **Quản lý ví** bằng chữ ký MetaMask hoặc xác nhận Hardhat. KYC không đổi. ETH và quyền rút tiền cũ vẫn thuộc địa chỉ cũ. |
-| Đặt cọc và mở giá | Trình duyệt mã hóa bằng AES-256-GCM với khóa dẫn xuất từ mật khẩu riêng bằng PBKDF2-SHA256, 600.000 vòng. Máy chủ lưu bản mã và ký xác nhận. Trình duyệt kiểm tra khôi phục trước khi cho cam kết. JSON tải về chứa bí mật dạng rõ, phải giữ riêng. Nếu mất cả tệp và mật khẩu, không thể mở giá bằng bản sao. |
+| Chốt phiên V2 | Sau khi chốt, trang đấu giá hiển thị kết quả và cho người thua nhận lại cọc. Nếu có người thắng, mục Đơn hàng hiển thị đơn chờ thanh toán cho người mua, người bán và Admin. Nhập địa chỉ, thanh toán, vận chuyển, nhận hàng, tranh chấp và đánh giá đều ở trang đơn. Hạn thanh toán giữ nguyên. |
+| Đặt cọc và mở giá | Trình duyệt mã hóa bằng AES-256-GCM với khóa dẫn xuất từ mật khẩu riêng bằng PBKDF2-SHA256, 600.000 vòng. Máy chủ lưu bản mã và ký xác nhận. Trình duyệt kiểm tra khôi phục trước khi cho cam kết. Sao lưu tự động mỗi lần đặt hoặc sửa giá. Khóa chỉ được giữ trong bộ nhớ tab theo phiên đấu và ví. Sau khi tải lại trang hoặc đăng xuất, nhập lại mật khẩu. JSON tùy chọn chứa bí mật dạng rõ, phải giữ riêng. Nếu mất cả tệp và mật khẩu, không thể mở giá bằng bản sao. |
 | Hủy và tạm dừng | Admin hủy trước khi thanh toán. Mỗi cọc được ghi có một lần. Khi tiếp tục, hạn còn lại dịch theo thời gian dừng. Quá 48 giờ thì hủy và hoàn cọc. |
 | Thanh toán và giao hàng | Người mua nhập địa chỉ rồi trả giá trúng trừ cọc. Hợp đồng giữ toàn bộ tiền. Người bán có 72 giờ gửi mã vận đơn và địa chỉ trả hàng. Không gửi thì hoàn đủ, đã khai mã nhưng chưa bàn giao thì chờ Admin kiểm tra. |
 | Theo dõi | Admin mô phỏng nhà vận chuyển. Từ lúc xác nhận bàn giao, quá 7 ngày chuyển tra soát. Thất lạc đã xác minh thì hoàn đủ. Người bán làm việc với đơn vị vận chuyển ngoài hệ thống. |

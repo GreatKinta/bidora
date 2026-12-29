@@ -103,18 +103,19 @@ Khi cập nhật từ V2 cũ, dùng `docker compose up -d --build --wait` để 
 
 ## 5. Bán thành công, giữ tiền và giao hàng
 
-1. Trong phiên vừa tạo, A đặt 1.2 ETH, B đặt 1.5 ETH, C đặt 1.8 ETH. Từng người nhập mật khẩu sao lưu riêng từ 10 ký tự, bấm **Lưu tệp mở giá**, giữ riêng JSON rồi bấm **Cam kết và cọc**. Xác nhận 0.2 ETH trong MetaMask. Kiểm tra đã ghi 3 cam kết.
-   - Trước hạn, A chọn **Cập nhật giá kín**, nhập 1.4 ETH, đặt mật khẩu sao lưu, lưu tệp mới và xác nhận giao dịch. Ví chỉ trả gas. Số người đặt vẫn là 3. Có thể thử giảm xuống 1.3 ETH. Mỗi lần sửa sẽ tính lại thứ tự ưu tiên khi bằng giá.
-   - Mở **Lịch sử giá của tôi**, chọn khối và dùng mật khẩu tương ứng để xem giá. Chọn **Hiện tại** để tải lại tệp có hiệu lực. Nếu từ chối ký hoặc giao dịch thất bại, bỏ tệp của lần thử đó và giữ tệp của giao dịch thành công cuối cùng.
+1. Trong phiên vừa tạo, A đặt 1.2 ETH, B đặt 1.5 ETH, C đặt 1.8 ETH. Từng người đặt và xác nhận mật khẩu sao lưu từ 10 ký tự. Bật **Tải thêm tệp JSON** cho B nếu muốn thử mở bằng tệp. Bấm **Cam kết và cọc**. Trình duyệt tự mã hóa, lưu và kiểm tra bản sao trước khi yêu cầu ký. Xác nhận 0.2 ETH và kiểm tra 3 cam kết.
+   - Trước hạn, A chọn **Cập nhật giá kín**, nhập 1.4 ETH và xác nhận. A có thể giảm xuống 1.3 ETH. Chỉ trả gas. Mỗi lần cập nhật tính lại thứ tự ưu tiên khi bằng giá. Số người đặt vẫn là 3.
+   - Khóa chỉ giữ trong bộ nhớ của tab cho tài khoản, ví và phiên tương ứng. Tải lại trang hoặc đăng nhập lại thì dùng mật khẩu của bản sao đang có hiệu lực. Nếu ký thất bại, cam kết trước đó vẫn có hiệu lực.
+   - Vào **Lịch sử giá của tôi**, chọn **Hiện tại**, bấm **Xem giá kín** rồi **Tải lại tệp mở giá** nếu cần. Giữ riêng JSON vì tệp chứa giá và mã bí mật.
 2. Admin chọn **Demo · Tua tới mốc tiếp theo** để xem trước hạn của **riêng phiên đang xem**. Bấm **Giữ nguyên** để hủy, hoặc **Xác nhận tua** sau khi kiểm tra. Nếu có khối mới, hãy xem lại danh sách. Kiểm tra Mailpit có nhắc mở giá. Nếu dùng phiên kéo dài trên 1 giờ, có thể quan sát cả nhắc trước hạn 1 giờ và 15 phút bằng cách chờ đồng hồ chạy bình thường.
-3. A thử tệp cũ để thấy cảnh báo rồi nạp tệp mới nhất. B nạp đúng JSON. C dùng mật khẩu và **Khôi phục từ bản sao lưu**. Mỗi người chọn **Xác nhận mở giá** rồi ký. Kiểm tra màn hình đã mở 3/3. Không tua trước khi xong.
-4. Admin tua lần hai và chọn **Chốt kết quả**. C kiểm tra email thanh toán, nhập người nhận, số điện thoại và địa chỉ giả, thanh toán thêm 1.6 ETH. Hợp đồng giữ 1.8 ETH. A và B **Nhận lại cọc** rồi rút từ trang tài khoản.
-5. D mở **Đơn hàng**, vào đúng phiên, chọn **Gửi mã vận đơn**. Nhập hãng, mã minh họa và địa chỉ nhận trả hàng. Admin chọn **Xác nhận bàn giao**, sau đó **Xác nhận giao thành công**. Mỗi thao tác cần nhập nội dung xác nhận.
+3. A bấm **Khôi phục giá mới nhất**. B chọn **Dùng tệp JSON dự phòng** và nạp tệp. C tải lại trang rồi nhập mật khẩu và khôi phục. Kiểm tra giá trước khi chọn **Xác nhận mở giá** và ký. Chờ đủ 3/3.
+4. Admin tua lần hai rồi **Chốt kết quả**. Phiên kết thúc. A và B nhận lại cọc tại trang kết quả. C chọn **Vào đơn hàng để thanh toán** hoặc vào [Đấu giá của tôi → Đơn hàng](http://127.0.0.1:3080/#account/orders). Chọn đúng đơn, nhập người nhận, số điện thoại và địa chỉ giả, trả thêm 1.6 ETH trước hạn. Hợp đồng giữ 1.8 ETH.
+5. D vào **Đơn hàng**, chọn **Gửi mã vận đơn**, nhập hãng, mã minh họa và địa chỉ nhận trả. Trong **Quản trị → Đơn hàng**, Admin chọn **Xác nhận bàn giao** rồi **Xác nhận giao thành công**. Mỗi thao tác cần nhập nội dung xác nhận.
 6. C chọn **Đã nhận và đồng ý giải ngân** và xác nhận bằng ví. Hoặc Admin tua 48 giờ sau khi giao nếu không có tranh chấp. Kiểm tra D được ghi có **1.764 ETH**, quỹ nhận **0.036 ETH**. D bấm rút bằng ví D. C đánh giá người bán 1–5 sao.
 
 ## 6. Không mở giá, bỏ thanh toán và mở lại
 
-Tạo sản phẩm khác với cọc 0.2 ETH. Lần này A cam kết 2.5 ETH nhưng không mở, B mở đúng 2 ETH, C mở 1.5 ETH. Sau khi hết thời gian mở giá, chốt để thấy B thắng. B không thanh toán. Tua qua hạn thanh toán. Quỹ nhận thêm 0.4 ETH khi xử lý xong, C nhận lại 0.2 ETH. Admin xem **Uy tín** và **Minh bạch**. D vào **Sản phẩm của tôi** để đề nghị mở lại. Admin duyệt, kiểm tra mã phiên mới và lịch sử phiên cũ.
+Tạo sản phẩm khác với cọc 0.2 ETH. Lần này A cam kết 2.5 ETH nhưng không mở, B mở đúng 2 ETH, C mở 1.5 ETH. Sau khi hết thời gian mở giá, chốt để thấy B thắng. B không thanh toán. Admin vào **Đơn hàng** và tua qua hạn thanh toán. Quỹ nhận thêm 0.4 ETH khi xử lý xong, C nhận lại 0.2 ETH. Admin xem **Uy tín** và **Minh bạch**. D vào **Sản phẩm của tôi** để đề nghị mở lại. Admin duyệt, kiểm tra mã phiên mới và lịch sử phiên cũ.
 
 ## 7. Các tình huống nâng cao
 
@@ -138,7 +139,7 @@ Mỗi nhánh dưới đây dùng một phiên độc lập. Có thể mở song 
 | Có ETH nhưng chưa rút được | **Số dư ví Hardhat** đã nằm trong ví. **Có thể rút từ hợp đồng** là khoản đã được hoàn hoặc ghi có sau khi bán. |
 | Không thấy phiên vừa tạo | Admin kiểm tra giao dịch đã xác nhận. Mở Hồ sơ, chọn đúng mã và tải lại. |
 | Nút thao tác chưa đổi | Chờ vài giây rồi tải lại. Kiểm tra giai đoạn trước khi tua tiếp. |
-| Tệp sai phiên hoặc sai ví | Chọn lại đúng JSON. Không gửi giá tùy ý. Với V2, có thể dùng mật khẩu sao lưu riêng. V1 cần đúng tệp gốc. |
+| Tệp sai phiên hoặc sai ví | Chọn lại đúng JSON. Không gửi giá tùy ý. Với V2, có thể dùng mật khẩu sao lưu riêng. Cam kết V1 cũ chưa có bản sao cần đúng tệp gốc. |
 | Có số tiền hoàn nhưng ví chưa tăng | Bấm Rút sau khi nhận lại cọc, đợi xác nhận rồi tính cả phí gas. |
 | RPC không kết nối | Kiểm tra Docker Desktop và `docker compose ps`. Không đặt lại mạng khi đang có phiên cần giữ. |
 

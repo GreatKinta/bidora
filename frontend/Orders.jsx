@@ -1,6 +1,10 @@
+import Advance from './Advance'
+import Receipt from './Receipt'
+import WalletAccess from './WalletAccess'
+import { hasOrder } from '../shared/orders'
 import { parseEther } from 'ethers'
 import React, { useState, useEffect } from 'react'
-import { api, useApp, eq, eth, date, code, Phase, Empty, Copy } from './core'
+import { api, useApp, eq, eth, date, code, Phase, Clock, Empty, Copy } from './core'
 import { fileData } from './Security'
 import { Truck, Star, ShieldCheck, ArrowRight } from 'lucide-react'
 
@@ -55,29 +59,134 @@ function useData(path, tick) {
   }, [path, tick])
   return data
 }
+export function canViewOrder(l, me) {
+  const owns = (a) => eq(a, me?.wallet) || me?.oldWallets?.some((w) => eq(w.address, a))
+  return hasOrder(l) && !!me && (me.admin || owns(l.seller.wallet) || owns(l.winner))
+}
+
+export function OrderPage() {
+  const { me, lots, param, go, now, act, tx, busy } = useApp()
+  const l = lots.find((x) => x.lot === Number(param))
+  const back = (
+    <button className="row back" onClick={() => go('account/orders')}>
+      ← Đơn hàng
+    </button>
+  )
+  if (!l || !canViewOrder(l, me))
+    return (
+      <section className="stack">
+        {back}
+        <Empty>Đơn hàng không tồn tại, đã hủy hoặc bạn không có quyền truy cập.</Empty>
+      </section>
+    )
+  const buyer = eq(l.winner, me.wallet)
+  return (
+    <section className="stack">
+      {back}
+      <div className="detail">
+        <div className="stack">
+          <section className="panel stack">
+            <small>Đơn hàng {code(l.lot)}</small>
+            <h1>{l.title}</h1>
+            <div className="between">
+              <span>Người bán</span>
+              <b>{l.seller.name}</b>
+            </div>
+            <div className="between">
+              <span>Giá trúng</span>
+              <b>{eth(l.best)} ETH</b>
+            </div>
+            <div className="between">
+              <span>Đã cọc</span>
+              <b>{l.deposit} ETH</b>
+            </div>
+            <button className="btn light" onClick={() => go('lot/' + l.lot)}>
+              Xem kết quả đấu giá
+            </button>
+          </section>
+          {l.stage > 0 && <Receipt l={l} />}
+        </div>
+        <div className="stack panel">
+          <div className="between">
+            <Phase l={l} />
+            {l.state !== 3 && <Clock l={l} />}
+          </div>
+          {l.state === 3 ? (
+            <p className="notice">Hết hạn thanh toán. Người thắng mất cọc.</p>
+          ) : (
+            <>
+              {l.paused ? (
+                <p className="notice">Đơn đang tạm dừng để kiểm duyệt.</p>
+              ) : (
+                l.state === 1 && (
+                  <>
+                    <div className="between">
+                      <span>Hạn thanh toán</span>
+                      <b>{date(l.payEnd)}</b>
+                    </div>
+                    {now >= l.payEnd ? (
+                      <p>Đang xử lý quá hạn thanh toán.</p>
+                    ) : buyer ? (
+                      <>
+                        <WalletAccess />
+                        <Purchase l={l} />
+                      </>
+                    ) : (
+                      <p>Đang chờ người thắng nhập địa chỉ và thanh toán.</p>
+                    )}
+                  </>
+                )
+              )}
+              <Order key={l.stage} l={l} />
+              {me.admin && (l.paused || l.due > now || (l.state === 1 && l.payEnd > now)) && (
+                <Advance l={l} />
+              )}
+              {BigInt(me.balance) > 0n && (
+                <button
+                  className="btn dark"
+                  disabled={busy}
+                  onClick={() => act(() => tx('withdraw'), 'Đã rút tiền về ví')}
+                >
+                  Rút {eth(me.balance)} ETH về ví
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    </section>
+  )
+}
 export function Inbox() {
   const { lots, go, block, now } = useApp()
   const data = useData('inbox', block)
-  if (!data?.length) return <Empty>Chưa có đơn hàng hoặc phiên cần xử lý.</Empty>
+  if (!data?.length)
+    return <Empty>Chưa có đơn hàng. Đơn sẽ xuất hiện sau khi chốt phiên có người thắng.</Empty>
   return (
     <section className="panel stack">
       {data.map((item) => {
         const l = lots.find((l) => l.lot === item.lot)
         if (!l) return null
         return (
-          <button key={l.id} className="orderRow" onClick={() => go('lot/' + l.lot)}>
+          <button key={l.id} className="orderRow" onClick={() => go('order/' + l.lot)}>
             <img src={l.image} alt="" />
             <span>
               <b>
                 {code(l.lot)} · {l.title}
               </b>
               <small>
-                {item.appeal
-                  ? 'Khiếu nại đánh giá'
-                  : l.stage === 7 &&
-                      !['report', 'compensated', 'dismiss', 'rate'].includes(item.last?.kind)
-                    ? 'Đã phân bổ tiền'
-                    : labels[item.last?.kind] || 'Chi tiết giao dịch'}{' '}
+                {l.state === 1
+                  ? l.paused
+                    ? 'Tạm dừng'
+                    : 'Hạn thanh toán · ' + date(l.payEnd)
+                  : l.state === 3
+                    ? 'Bỏ cọc'
+                    : item.appeal
+                      ? 'Khiếu nại đánh giá'
+                      : l.stage === 7 &&
+                          !['report', 'compensated', 'dismiss', 'rate'].includes(item.last?.kind)
+                        ? 'Đã phân bổ tiền'
+                        : labels[item.last?.kind] || 'Chi tiết giao dịch'}{' '}
                 {l.due > 0 && (now >= l.due ? ' · Cần xử lý' : ' · ' + date(l.due))}
               </small>
             </span>
