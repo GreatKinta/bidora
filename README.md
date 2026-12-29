@@ -1,5 +1,7 @@
 # Bidora · Đấu giá kín bằng VNĐ
 
+[Kịch bản thuyết trình và demo 5 tính năng blockchain bằng Word](docs/Huong-dan-demo-5-tinh-nang-blockchain.docx) gồm chuẩn bị tài khoản, từng bước thao tác, lời thuyết trình, số tiền đối chiếu và cách xử lý khi demo. Tạo lại tài liệu bằng `scripts/build-demo-guide.py` với Python có thư viện `python-docx`.
+
 **[Bật nạp tiền thật qua SePay và Cloudflare Tunnel](SEPAY.md)** · Chuyển 10.000 đồng thật để nhận 10.000.000 đồng mô phỏng, chỉ dùng trong Bidora. Mặc định chế độ này tắt.
 
 Bidora chạy trong Docker Desktop. Mỗi tài khoản có số dư VNĐ mô phỏng và PIN giao dịch riêng. Người dùng đăng nhập bằng email và mật khẩu. Không cần tiện ích ví, mua coin hay tự trả gas.
