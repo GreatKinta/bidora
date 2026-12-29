@@ -1,15 +1,15 @@
-# Bidora · Sàn đấu giá kín trên Ethereum
+# Bidora V2 · Sàn đấu giá kín trên Ethereum
 
 **[Hướng dẫn từng bước kết nối MetaMask và demo hai phiên đấu giá](DEMO.md)** · [Kết quả kiểm thử](Kiem-thu.md)
 
-Đồ án chạy cục bộ trong Docker Desktop. Mở [Bidora](http://127.0.0.1:3080) khi hai container đang chạy. Dùng hồ sơ trình duyệt riêng với MetaMask và tài khoản thử nghiệm. Không dùng ví chứa tiền thật.
+Đồ án chạy cục bộ trong Docker Desktop. Mở [Bidora](http://127.0.0.1:3080) khi ba dịch vụ đang chạy. Dùng hồ sơ trình duyệt riêng với MetaMask và tài khoản thử nghiệm. Không dùng ví chứa tiền thật.
 
 ## Mở trên Windows
 
-1. Mở Docker Desktop ở chế độ Linux containers. Nhấp đúp **Mo-Bidora.cmd** trong thư mục project. Nếu chuyển sang máy khác, giải nén trước và chạy lệnh build bên dưới lần đầu.
+1. Mở Docker Desktop ở chế độ Linux containers. Nhấp đúp **Mo-Bidora.cmd** trong thư mục project. Nếu chuyển sang máy khác, clone kho GitHub và chạy lệnh build bên dưới lần đầu.
 2. Nhấp **Tai-khoan-demo.cmd** để xem mật khẩu khởi tạo và các khóa thử nghiệm. Tắt chia sẻ màn hình trước khi mở. Tài khoản Admin là `admin@bidora.local`, người bán mẫu là `seller@bidora.local`. Mật khẩu demo sinh ngẫu nhiên khi tạo volume, dùng chung cho hai tài khoản mẫu.
 3. Trong MetaMask, thêm mạng **Bidora Hardhat** với RPC `http://127.0.0.1:8545`, chain ID `31337`, ký hiệu **ETH**. Nếu đã có mạng 31337, kiểm tra URL RPC. Nhập khóa thử nghiệm Admin cho thao tác duyệt. Có thể dùng khóa A, B, C hoặc tự tạo các ví thử nghiệm mới.
-4. Mỗi người dùng tự đăng ký bằng email và mật khẩu từ 8 ký tự. Vào **Đấu giá của tôi → Liên kết MetaMask**, chọn đúng ví rồi ký thông điệp. Nếu số dư ví bằng 0 khi liên kết lần đầu trên mạng này, Hardhat cấp 10 ETH mô phỏng. Tài khoản A, B, C là **ví thử**, chưa có tài khoản web. Đăng ký riêng cho từng người.
+4. Mỗi người dùng tự đăng ký bằng email và mật khẩu từ 8 ký tự. Vào **Đấu giá của tôi → Liên kết MetaMask**, chọn đúng ví rồi ký thông điệp. Nếu số dư ví bằng 0 khi liên kết lần đầu trên mạng này, Hardhat cấp 10 ETH mô phỏng. Tài khoản A, B, C là **ví thử**, chưa có tài khoản web. Đăng ký riêng cho từng người. Dùng OTP tại [Mailpit](http://127.0.0.1:8025) và gửi KYC giả lập trong **Xác minh & bảo mật** để Admin duyệt.
 5. Khi đổi vai, đăng xuất trên web rồi chọn đúng tài khoản trong MetaMask. Các tab cùng hồ sơ trình duyệt dùng chung cookie. Muốn đăng nhập nhiều người cùng lúc, dùng các hồ sơ trình duyệt khác nhau.
 
 ## Lệnh Docker Compose
@@ -22,7 +22,7 @@ docker compose ps
 docker compose exec -T app npm run wallets
 ```
 
-Cổng 3080 phục vụ React và API Express. Cổng 8545 phục vụ Hardhat. Cả hai chỉ được công bố lên địa chỉ loopback. SQLite, mật khẩu khởi tạo và khóa ký phiên JWT nằm trong volume `bidora_bidora-data`. Dùng `docker compose logs --tail 50 app` để kiểm tra API.
+Cổng 3080 phục vụ React và API Express. Cổng 8545 phục vụ Hardhat. Cổng 8025 phục vụ Mailpit. Cả ba chỉ được công bố lên địa chỉ loopback. SQLite, mật khẩu khởi tạo và khóa ký phiên JWT nằm trong volume `bidora_bidora-data`. Dùng `docker compose logs --tail 50 app` để kiểm tra API.
 
 ## Lưu phiên và số dư qua lần khởi động
 
@@ -34,25 +34,34 @@ Lần nâng cấp từ bản chỉ lưu trong RAM sẽ khởi tạo mạng lưu 
 
 **Số dư và giao dịch.** Trang tài khoản và chi tiết phiên hiển thị ETH của ví đã liên kết, số được rút từ hợp đồng và nonce tiếp theo. Số dư hiển thị tối đa 6 chữ số thập phân, di chuột để xem đầy đủ. Trước khi gửi giao dịch, Bidora đối chiếu tài khoản, mạng, mã khối và nonce do RPC của ví trả về với Hardhat. Nếu lệch, kiểm tra hoạt động ví, địa chỉ RPC và tải lại. Khi khớp, Bidora đề xuất nonce hiện tại, người dùng vẫn xác nhận trong MetaMask. Tiện ích có thể dùng giá trị nội bộ khác, nên hãy đối chiếu số trong cửa sổ xác nhận. Không có thao tác gửi lại tự động.
 
-## Demo trong khoảng 5 đến 10 phút
+## Quy trình V2
 
-| Bước | Thao tác | Kết quả cần thấy |
-|---|---|---|
-| 1 | Đăng ký người bán, liên kết ví riêng. Chọn Đăng bán, điền thông tin và ảnh JPG, PNG hoặc WebP ≤ 1,7 MB. Dùng giá 1 ETH, cọc 0.2 ETH, mỗi bước 10 phút. | Hồ sơ chờ duyệt. Có thể dùng ảnh tại frontend/public/lots. |
-| 2 | Admin vào Quản trị. Thử từ chối kèm lý do rồi cho người bán sửa. Admin bấm Duyệt và mở phiên, ký bằng MetaMask. | Mã phiên mới và địa chỉ người bán đúng hồ sơ. |
-| 3 | A, B và C lần lượt nhập 1.2, 1.5 và 1.8 ETH. Tải tệp JSON rồi gửi cam kết. | Mỗi ví cọc 0.2 ETH. Trước giờ mở giá chỉ có cam kết trên chuỗi. |
-| 4 | Admin vào chi tiết phiên, bấm Demo · Tua tới mốc tiếp theo. Từng người mua chọn tệp của mình và xác nhận mở giá. | Giá được công khai và kiểm tra trên hợp đồng. |
-| 5 | Tua thêm một mốc, chốt kết quả. C thanh toán 1.6 ETH. A và B nhận lại cọc rồi nhấn Rút về ví. | Người bán được rút 1.8 ETH. Tổng thu chi khớp 2.2 ETH, chưa tính phí mạng. |
-| 6 | Tạo phiên khác. A không mở giá, B mở giá 2 ETH, C mở giá 1.5 ETH. B không thanh toán. Tua hết hạn rồi chốt. | Quỹ nhận quyền rút 0.4 ETH, C nhận lại 0.2 ETH. Trang Minh bạch liệt kê hai vi phạm. |
-| 7 | Người bán chọn Đề nghị đấu giá lại. Admin xác nhận. | Mã phiên mới, giữ hồ sơ, giao dịch cũ độc lập. Nếu sửa điều kiện thì phải duyệt lại. |
+Phiên cũ mang nhãn **V1** và giữ nguyên hợp đồng, lịch sử, số dư cùng phương thức thanh toán trực tiếp. Khi nâng cấp từ mạng đã lưu bền, ứng dụng triển khai hợp đồng mới, đánh số tiếp và thêm chín phiên mẫu. Những tài khoản thường từ bản cũ cần xác minh email và danh tính trước khi đăng bán hoặc đặt giá mới. Xem [kịch bản demo](DEMO.md) để đổi vai và thử từng nhánh.
 
-Thay nút tua bằng `docker compose exec -T app npm run next -- 10` cho phiên số 10. Thay 10 bằng mã phiên thực tế. **Tua thời gian tác động đến toàn bộ mạng**, kể cả các phiên khác. Ưu tiên tạo phiên 10 phút để trình diễn. Khi đã hết hạn, cần gửi giao dịch chốt. Hợp đồng không tự phát giao dịch.
+| Bước | Điều kiện và kết quả |
+|---|---|
+| Đăng ký và xác minh | OTP 6 số trong 5 phút, tối đa 5 lần nhập, gửi lại sau 60 giây. Một CCCD giả lập gắn với một người dùng và một ví hiện hành. Đổi ví cần ký bằng ví mới, xử lý xong nghĩa vụ và duyệt lại KYC. Nếu mất ví, tiền cũ vẫn thuộc địa chỉ cũ. |
+| Đặt cọc và mở giá | Trình duyệt mã hóa bằng AES-256-GCM với khóa dẫn xuất từ mật khẩu riêng bằng PBKDF2-SHA256, 600.000 vòng. Máy chủ lưu bản mã và ký xác nhận. Trình duyệt kiểm tra khôi phục trước khi cho cam kết. JSON tải về chứa bí mật dạng rõ, phải giữ riêng. Nếu mất cả tệp và mật khẩu, không thể mở giá bằng bản sao. |
+| Hủy và tạm dừng | Admin hủy trước khi thanh toán. Mỗi cọc được ghi có một lần. Khi tiếp tục, hạn còn lại dịch theo thời gian dừng. Quá 48 giờ thì hủy và hoàn cọc. |
+| Thanh toán và giao hàng | Người mua nhập địa chỉ rồi trả giá trúng trừ cọc. Hợp đồng giữ toàn bộ tiền. Người bán có 72 giờ gửi mã vận đơn và địa chỉ trả hàng. Không gửi thì hoàn đủ, đã khai mã nhưng chưa bàn giao thì chờ Admin kiểm tra. |
+| Theo dõi | Admin mô phỏng nhà vận chuyển. Từ lúc xác nhận bàn giao, quá 7 ngày chuyển tra soát. Thất lạc đã xác minh thì hoàn đủ. Người bán làm việc với đơn vị vận chuyển ngoài hệ thống. |
+| Quyết toán | Sau khi giao thành công, người mua xác nhận hoặc chờ 48 giờ không tranh chấp. Hợp đồng ghi có số dư để các bên tự rút. Phí người bán = phần còn lại sau hoàn chia 50, làm tròn xuống theo wei. |
+| Tranh chấp | Người mua đính kèm ảnh. Admin có thể chủ động đóng băng sau thanh toán. Hoàn một phần thì người mua giữ hàng. Khi hoàn đủ đối với hàng đã giao, phải trả hàng trong 72 giờ. Admin được gia hạn 48 giờ một lần, sau đó kiểm tra lần cuối. |
+| Hàng giả | Trước quyết toán, hoàn cọc và bỏ vi phạm không mở giá. Sau quyết toán chỉ ghi nhận tố cáo, xử lý người bán và bồi thường riêng. Khóa bán 30 ngày lần đầu, vĩnh viễn khi tái phạm. Các phiên chưa thanh toán khác được tạm dừng chờ kiểm duyệt. |
+| Uy tín | Người mua đánh giá 1–5 sao một lần khi kết thúc. Người bán có 7 ngày để báo cáo đánh giá. Điểm ban đầu 100, đơn thành công +1, lỗi người bán −15, không gửi hàng −20, hàng giả −60. Một đơn áp dụng một mức phạt cao nhất. |
+| Tái phạm | Trong 90 ngày, lần đầu cảnh báo, các lần 2, 3, 4 lần lượt khóa 7 ngày, 30 ngày, vĩnh viễn. Tính riêng chuỗi không gửi hàng của người bán và chuỗi không mở giá hoặc bỏ thanh toán của người mua. Khi bị hạn chế vẫn phải hoàn tất nghĩa vụ cũ. |
 
-Tệp mở giá chứa **giá và chuỗi bí mật**. Giữ riêng từng tệp và sao lưu an toàn. Chỉ mở giá khi tới giai đoạn tương ứng. Có thể thử lại trước hạn. Mất tệp, quên mở hoặc không mở hợp lệ khi hết hạn sẽ mất toàn bộ tiền cọc. Không gửi tệp cho Admin.
+Quỹ nhận toàn bộ cọc vi phạm. Với đơn đã thanh toán, hợp đồng chỉ chuyển cọc chưa mở vào quỹ khi quyết toán để còn có thể hoàn nếu phát hiện hàng giả. Thông tin cá nhân, địa chỉ và bằng chứng lưu trong SQLite cục bộ. Blockchain công khai ví, giao dịch, giá đã mở và mã băm tham chiếu. Không nhập giấy tờ hoặc thông tin giao nhận thật.
+
+## Email và thời gian
+
+Mặc định `MAIL_MODE=demo` chuyển thư tới [Mailpit](http://127.0.0.1:8025), hộp thư chung không có mật khẩu trên máy demo. Để gửi thư thật, sao chép `.env.example` thành `.env`, cấu hình SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM và đặt `MAIL_MODE=smtp`. Chỉ dùng địa chỉ được phép nhận thư. Chạy lại `docker compose up -d --wait`. Không đưa tệp .env vào Git.
+
+Dịch vụ nền xử lý mốc đến hạn và gửi nhắc mở giá, thanh toán khi bắt đầu, trước hạn 1 giờ và 15 phút. Bỏ qua mốc đã qua, gộp mốc trùng trên phiên ngắn. OTP tính bằng giờ thật. Hạn đấu giá và giao hàng tính bằng giờ Hardhat. **Nút tua tác động toàn mạng**. Lệnh `docker compose exec -T app npm run next -- 10` chuyển đến mốc của phiên 10. Thay số bằng mã phiên thực tế. Cần giữ dịch vụ app và chain hoạt động để tự xử lý hoặc chờ đồng bộ sau khi mở lại.
 
 ## Kiểm thử
 
-Nhấp **Test.cmd** hoặc chạy hai lệnh sau sau khi đã build. Mỗi lệnh chạy trên một môi trường thử nghiệm tách biệt. Không tạo tài khoản giả hay tua thời gian trong mạng demo chính.
+Nhấp **Test.cmd** hoặc chạy hai lệnh sau khi đã build. Mỗi lệnh chạy trên một môi trường thử nghiệm tách biệt. Không tạo tài khoản giả hay tua thời gian trong mạng demo chính.
 
 ```powershell
 docker compose run --rm --no-deps app npm test
@@ -66,7 +75,7 @@ docker compose run --rm --no-deps app npm run check
 ## Kiến trúc và giới hạn
 
 - `frontend/` chứa React, Vite, Tailwind CSS, ethers.js, phông Inter và biểu tượng Lucide. Web dùng cùng nguồn với API. Ảnh mẫu lưu tại chỗ.
-- `backend/` chứa Express, Prisma và SQLite. API băm mật khẩu bằng bcrypt, xác thực bằng JWT trong cookie HttpOnly. Email được dùng làm tên đăng nhập, không có luồng gửi thư. Chức năng khóa đăng nhập chỉ ảnh hưởng đến web. Người đã nộp cọc vẫn có quyền thực hiện các nghĩa vụ trên hợp đồng.
+- `backend/` chứa Express, Prisma và SQLite. API băm mật khẩu bằng bcrypt, xác thực bằng JWT trong cookie HttpOnly. Email có OTP xác minh, khôi phục và đổi mật khẩu. Khóa đăng nhập web của Admin khác với giới hạn quyền mua hoặc bán theo lịch sử vi phạm.
 - `blockchain/contracts/Bidora.sol` quản lý danh sách ví, phiên, giá, tiền và sự kiện. Ví dịch vụ đăng ký địa chỉ đã xác minh. Admin duyệt và ký mở phiên, ví người bán nhận tiền và ví quỹ nhận phạt. Backend đối chiếu giao dịch với hồ sơ trước khi hiển thị. Cần tin tưởng Admin và dịch vụ xác minh khi nhập thông tin ban đầu.
 - Mỗi ví cam kết một lần. Giá trị băm gồm mã mạng, hợp đồng, mã phiên, địa chỉ ví, giá theo wei và 32 byte ngẫu nhiên. Giá hợp lệ cao nhất thắng, bằng giá ưu tiên cam kết được ghi nhận trước. Mọi người trong phiên nộp cùng mức cọc. Người thua hợp lệ ghi nhận tiền hoàn rồi tự rút.
 - Đây là mô phỏng trên Hardhat với khóa thử nghiệm công khai, tài khoản mở khóa và RPC có quyền tua giờ. Không công bố các cổng ra Internet, không dùng cho tài sản thật. Không có giao nhận hàng thật hay xác minh danh tính ngoài đời. Một người vẫn có thể sở hữu nhiều ví hoặc thông đồng bên ngoài hệ thống. Không xem đây là hợp đồng đã kiểm toán.

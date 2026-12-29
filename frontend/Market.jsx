@@ -106,6 +106,7 @@ export function Card({ l }) {
         <div className="between">
           <small>
             {l.category} · {code(l.lot)}
+            {l.legacy ? ' · V1' : ''}
           </small>
           <ArrowUpRight size={16} />
         </div>
@@ -147,7 +148,9 @@ export default function Market() {
     items.sort((a, b) => (deadline(a, now) || Infinity) - (deadline(b, now) || Infinity))
   if (sort === 'new') items.reverse()
   if (sort === 'price') items.sort((a, b) => Number(a.floor) - Number(b.floor))
-  const active = lots.filter((l) => phase(l, now) < 2)
+  const recentFirst = (a, b) => Number(a.legacy) - Number(b.legacy)
+  if (sort === 'featured') items.sort(recentFirst)
+  const active = lots.filter((l) => phase(l, now) < 2).sort(recentFirst)
   const cards =
     sort === 'featured' &&
     !q &&

@@ -11,7 +11,7 @@ docker compose up -d --build --wait --wait-timeout 120
 docker compose ps
 ```
 
-Cả `app` và `chain` cần báo **healthy**. Trong suốt buổi demo dùng cùng địa chỉ **127.0.0.1** cho website. Trình duyệt coi localhost và 127.0.0.1 là hai địa chỉ riêng về cookie và quyền ví.
+Kiểm tra `app`, `chain` và `mailpit` đều chạy. Mở [hộp thư demo](http://127.0.0.1:8025). Trong suốt buổi demo dùng cùng địa chỉ **127.0.0.1** cho website. Trình duyệt coi localhost và 127.0.0.1 là hai địa chỉ riêng về cookie và quyền ví.
 
 Để tạm dừng, dùng `docker compose stop`. Mở lại bằng `docker compose up -d --wait` và chờ cả hai dịch vụ sẵn sàng. Hardhat khôi phục dữ liệu từ volume nên có thể dùng lại tệp mở giá của đúng phiên. Thời gian vẫn trôi khi Docker tắt. Giữ cả hai volume, tránh dùng `down -v`.
 
@@ -47,12 +47,15 @@ Ví **Người bán mẫu** đã liên kết với seller@bidora.local nên khô
 
 Với từng tài khoản mới:
 
-1. [Chuyển đúng ví trong MetaMask](https://support.metamask.com/configure/accounts/switching-accounts-in-metamask/). Trên web bấm **Đăng ký**, nhập họ tên, email và mật khẩu từ 8 ký tự. Sau khi tạo thành công, web tự đăng nhập.
+1. [Chuyển đúng ví trong MetaMask](https://support.metamask.com/configure/accounts/switching-accounts-in-metamask/). Trên web bấm **Đăng ký**, nhập họ tên, email và mật khẩu từ 8 ký tự. Mở Mailpit, chọn thư gửi tới đúng email và nhập OTP 6 số trong 5 phút. Nếu đóng hộp thoại, vào **Đấu giá của tôi → Xác minh & bảo mật**.
 2. Bấm **Đấu giá của tôi → Liên kết MetaMask**. Nếu MetaMask hỏi cấp quyền, chọn đúng tài khoản và kết nối với 127.0.0.1:3080. Kiểm tra tên miền, địa chỉ và mã mạng trong yêu cầu ký rồi bấm **Sign / Ký**. Đây là chữ ký xác minh ví, chưa đặt cọc.
 3. Đợi web hiện địa chỉ rút gọn. Đối chiếu đầu và cuối địa chỉ với ví đang chọn. Ví mới có số dư bằng 0 được cấp 10 ETH mô phỏng khi liên kết lần đầu. Ví Hardhat đã có sẵn ETH không cần cấp thêm.
-4. Dùng biểu tượng đăng xuất ở góc phải, đổi ví, rồi đăng ký vai tiếp theo. Khi quay lại vai đã tạo, dùng **Đăng nhập**, không đăng ký lại.
+4. Trong **Xác minh & bảo mật**, điền họ tên, ngày sinh và số CCCD mô phỏng 12 chữ số khác nhau cho từng người. Chọn 3 ảnh thử nghiệm, có thể dùng ảnh trong `frontend/public/lots` dưới 1,3 MB. Bấm **Gửi Admin xét duyệt**. Chỉ dùng dữ liệu giả.
+5. Dùng biểu tượng đăng xuất ở góc phải, đổi ví, rồi đăng ký vai tiếp theo. Khi quay lại vai đã tạo, dùng **Đăng nhập**, không đăng ký lại.
 
-**Quy tắc đổi vai:** Đăng xuất web → đổi tài khoản MetaMask → đăng nhập web tương ứng → kiểm tra địa chỉ. Nếu MetaMask vẫn đưa địa chỉ cũ cho website, mở quyền kết nối của trang trong tiện ích và cấp quyền cho ví mới. Nhiều tab cùng hồ sơ trình duyệt dùng chung phiên đăng nhập.
+6. Đăng nhập Admin, mở **Quản trị → Xác minh & bảo mật**. Kiểm tra và duyệt từng hồ sơ. Người dùng cần hoàn tất bước này trước khi đăng bán hoặc tham gia phiên V2.
+
+**Khi đổi vai**, làm theo thứ tự sau. Đăng xuất web → đổi tài khoản MetaMask → đăng nhập web tương ứng → kiểm tra địa chỉ. Nếu MetaMask vẫn đưa địa chỉ cũ cho website, mở quyền kết nối của trang trong tiện ích và cấp quyền cho ví mới. Nhiều tab cùng hồ sơ trình duyệt dùng chung phiên đăng nhập.
 
 ## 4. Đăng sản phẩm và duyệt phiên
 
@@ -62,57 +65,30 @@ Với từng tài khoản mới:
 4. Đổi sang Admin trên cả web và MetaMask. Vào **Quản trị → Chờ duyệt**. Kiểm tra sản phẩm, địa chỉ ví D, giá và cọc. Muốn demo từ chối, nhập lý do, bấm **Từ chối**, sau đó người bán chọn **Sửa và gửi duyệt lại**.
 5. Admin bấm **Duyệt và mở phiên**, ký **Confirm / Xác nhận** trên MetaMask. Vào **Hồ sơ → Xem phiên**. Ghi lại mã phiên thật và sao chép URL để mở lại nhanh khi đổi vai.
 
-## 5. Phiên thứ nhất — thanh toán thành công
+## 5. Bán thành công, giữ tiền và giao hàng
 
-### 5.1. Đặt giá kín
+1. Trong phiên vừa tạo, A đặt 1.2 ETH, B đặt 1.5 ETH, C đặt 1.8 ETH. Từng người nhập mật khẩu sao lưu riêng từ 10 ký tự, bấm **Lưu tệp mở giá**, giữ riêng JSON rồi bấm **Cam kết và cọc**. Xác nhận 0.2 ETH trong MetaMask. Kiểm tra đã ghi 3 cam kết.
+2. Admin chọn **Demo · Tua tới mốc tiếp theo** một lần. Thao tác này làm thời gian **toàn mạng** thay đổi. Kiểm tra Mailpit có nhắc mở giá. Nếu dùng phiên kéo dài trên 1 giờ, có thể quan sát cả nhắc trước hạn 1 giờ và 15 phút bằng cách chờ đồng hồ chạy bình thường.
+3. A và B nạp đúng JSON. C dùng mật khẩu và **Khôi phục từ bản sao lưu**. Mỗi người chọn **Xác nhận mở giá** rồi ký. Kiểm tra màn hình đã mở 3/3. Không tua trước khi xong.
+4. Admin tua lần hai và chọn **Chốt kết quả**. C kiểm tra email thanh toán, nhập người nhận, số điện thoại và địa chỉ giả, thanh toán thêm 1.6 ETH. Hợp đồng giữ 1.8 ETH. A và B **Nhận lại cọc** rồi rút từ trang tài khoản.
+5. D mở **Đơn hàng**, vào đúng phiên, chọn **Gửi mã vận đơn**. Nhập hãng, mã minh họa và địa chỉ nhận trả hàng. Admin chọn **Xác nhận bàn giao**, sau đó **Xác nhận giao thành công**. Mỗi thao tác cần nhập nội dung xác nhận.
+6. C chọn **Đã nhận và đồng ý giải ngân** và xác nhận bằng ví. Hoặc Admin tua 48 giờ sau khi giao nếu không có tranh chấp. Kiểm tra D được ghi có **1.764 ETH**, quỹ nhận **0.036 ETH**. D bấm rút bằng ví D. C đánh giá người bán 1–5 sao.
 
-Thực hiện với từng người mua. A nhập **1.2**, B nhập **1.5**, C nhập **1.8**.
+## 6. Không mở giá, bỏ thanh toán và mở lại
 
-1. Đăng nhập đúng tài khoản và mở đúng phiên. Trong giai đoạn **Đang nhận giá**, nhập giá vào ô **Giá kín của bạn (ETH)**.
-2. Bấm **Lưu tệp mở giá**. Kiểm tra thư mục tải xuống. Mỗi tệp JSON chứa giá và chuỗi bí mật, tên tệp kèm mã phiên và phần đầu địa chỉ ví. Lưu riêng theo vai và phiên. Không mở nội dung khi trình chiếu.
-3. Bấm **Cam kết và cọc 0.2 ETH** rồi xác nhận giao dịch trong MetaMask. Đợi dòng **Đã gửi cam kết**. Chỉ tải tệp về chưa có nghĩa là đã gửi giao dịch.
-4. Khi cả ba người đã gửi, kiểm tra **Đã mở / Đã đặt = 0 / 3**. Giao dịch chỉ cho thấy khoản cọc giống nhau và cam kết, không hiển thị giá bí mật.
+Tạo sản phẩm khác với cọc 0.2 ETH. Lần này A cam kết 2.5 ETH nhưng không mở, B mở đúng 2 ETH, C mở 1.5 ETH. Sau khi hết thời gian mở giá, chốt để thấy B thắng. B không thanh toán. Tua qua hạn thanh toán. Quỹ nhận thêm 0.4 ETH khi xử lý xong, C nhận lại 0.2 ETH. Admin xem **Uy tín** và **Minh bạch**. D vào **Sản phẩm của tôi** để đề nghị mở lại. Admin duyệt, kiểm tra mã phiên mới và lịch sử phiên cũ.
 
-### 5.2. Chuyển mốc thời gian
+## 7. Các tình huống nâng cao
 
-Vào chi tiết phiên bằng Admin, bấm **Demo · Tua tới mốc tiếp theo** và xác nhận. Hoặc giữ nguyên tài khoản người mua rồi dùng PowerShell trong thư mục project:
+Mỗi nhánh dưới đây dùng một phiên độc lập. Tạo phiên sau khi đã tua xong phiên trước. Tránh thử hàng giả trên tài khoản cần tiếp tục dùng để bán.
 
-```powershell
-docker compose exec -T app npm run next -- 10
-```
-
-Thay **10** bằng mã phiên của bạn, bỏ dấu # và số 0 ở đầu. Chọn một cách cho mỗi mốc. Mỗi lần tua ảnh hưởng **toàn mạng**, kể cả các phiên khác. Đợi giao diện cập nhật hoặc tải lại. Không tua hai lần liên tiếp khi vẫn cần mở giá.
-
-### 5.3. Mở giá và chốt kết quả
-
-1. Khi hiện **Đang mở giá**, lần lượt A, B, C chọn **Chọn tệp mở giá**, nạp đúng JSON và bấm **Xác nhận mở giá**. Ký giao dịch trên MetaMask. Thử chọn nhầm tệp của người khác nếu muốn chứng minh web từ chối. Sau đó chọn đúng tệp.
-2. Chỉ khi thấy **3 / 3** mới tua lần thứ hai. Bấm **Chốt kết quả** và xác nhận giao dịch. Người thắng phải là ví C với giá 1.8 ETH.
-3. Vào tài khoản C với ví C, bấm **Thanh toán 1.6 ETH**, xác nhận. Kiểm tra trạng thái **Đã bán**. C đã cọc 0.2 ETH nên chỉ trả thêm 1.6 ETH.
-4. A và B lần lượt chọn **Nhận lại cọc 0.2 ETH**, xác nhận rồi bấm **Rút 0.2 ETH về ví** và xác nhận lần nữa. Nút đầu ghi số được rút, nút sau chuyển ETH về ví.
-5. Người bán đăng nhập với ví D và rút **1.8 ETH** trong **Đấu giá của tôi**. Vào **Minh bạch** để xem giao dịch. Nếu còn khoản khác chưa rút, nút Rút hiển thị tổng của tất cả phiên.
-
-Đối chiếu, chưa tính gas: 3 × 0.2 + 1.6 = 2.2 ETH. Người bán nhận 1.8 ETH, hai người thua nhận lại tổng cộng 0.4 ETH.
-
-## 6. Phiên thứ hai — không mở giá và bỏ cọc
-
-Tạo sản phẩm mô phỏng khác, ví dụ “Điện thoại demo 02”, ảnh `frontend/public/lots/20.jpg`. Dùng cùng giá khởi điểm, tiền cọc và thời lượng. Admin duyệt, ghi mã phiên mới và ghi số tiền phạt hiện tại trên trang Minh bạch. **Không sử dụng lại phiên đã bán hoặc tệp JSON cũ.**
-
-| Thời điểm | A | B | C |
-|---|---|---|---|
-| Nhận giá | Đặt 2.5 ETH | Đặt 2 ETH | Đặt 1.5 ETH |
-| Sau lần tua 1 | Cố ý không mở | Mở đúng tệp | Mở đúng tệp |
-| Sau lần tua 2 | Mất cọc khi chốt | Thắng, không thanh toán | Được hoàn cọc |
-| Sau lần tua 3 | Không cần thao tác | Mất cọc khi xử lý quá hạn | Rút cọc nếu chưa rút |
-
-1. Kiểm tra **0 / 3** trước lần tua 1 và **2 / 3** trước lần tua 2. Giá A không công khai nên không được xét thắng.
-2. Sau lần tua 2, bấm **Chốt kết quả** và ký. B đứng đầu với 2 ETH. Quỹ tăng 0.2 ETH do A không mở. Không bấm Thanh toán cho B.
-3. Tua lần 3 tới hạn thanh toán. Bấm **Chốt phiên và xử lý quá hạn**, ký và đợi trạng thái **Không bán được**. Quỹ tăng thêm 0.2 ETH. Chỉ hết giờ mà chưa chốt thì khoản phạt có thể chưa được ghi nhận.
-4. C nhận lại cọc và rút 0.2 ETH. Người bán nhận 0 ETH. C không được tự động mua thay B.
-5. Trang **Minh bạch** phải có hai vi phạm cho đúng mã phiên. Tổng tiền phạt tăng **0.4 ETH** so với trước phiên. Có thể để nguyên khoản phạt trong hợp đồng. Nếu cần rút thật trên mạng mô phỏng, giữ đăng nhập web Admin, đổi sang ví Quỹ rồi dùng **Rút bằng ví quỹ**. Tổng phạt là số lũy kế nên không giảm khi quỹ rút.
-
-## 7. Mở lại phiên thất bại
-
-Người bán vào **Đấu giá của tôi → Sản phẩm của tôi → Đề nghị đấu giá lại**. Admin vào **Quản trị → Chờ duyệt → Xác nhận mở lại**, ký giao dịch. Kiểm tra mã phiên mới và lịch sử cũ vẫn độc lập. Nếu muốn đổi giá hoặc thông tin sản phẩm, chọn **Sửa và gửi duyệt lại** thay cho việc tái sử dụng hồ sơ.
+- **Hủy trước thanh toán**. Admin chọn **Hủy phiên và hoàn cọc**, ghi lý do. Mỗi người đã cọc kiểm tra số dư có thể rút, kể cả người chưa mở giá.
+- **Không giao hoặc mất hàng**. Không gửi mã vận đơn và tua 72 giờ để kiểm tra hoàn đủ tiền. Nếu đã bàn giao, tua 7 ngày để xem trạng thái tra soát. Admin chọn **Xác minh thất lạc** và gửi ảnh bằng chứng.
+- **Hoàn một phần**. Với giá trúng 2 ETH, sau khi giao, người mua chọn **Mở tranh chấp** và tải ảnh lỗi. Admin chọn **Phân xử** nhập 0.5. Người mua giữ hàng và nhận lại 0.5 ETH, nhà bán nhận 1.47 ETH, phí 0.03 ETH. Nhập 0 nếu bác khiếu nại.
+- **Hoàn toàn bộ sau giao hàng**. Admin nhập đủ giá trúng. Người mua có 72 giờ nhập vận đơn trả. Admin xác nhận bàn giao, sau đó xác nhận đã nhận hàng trả hoặc xác minh người bán từ chối nhận bằng ảnh. Hợp đồng hoàn đủ, phí bằng 0. Khi hàng sai, lỗi hoặc sai mô tả, người bán chịu phí trả hàng bên ngoài hợp đồng.
+- **Trả muộn**. Tua đến hạn trả. Admin xem chứng từ, có thể xác nhận biên nhận đúng hạn, gia hạn 48 giờ một lần hoặc bác hoàn tiền nếu không trả. Sau gia hạn vẫn cần quyết định cuối cùng.
+- **Hàng giả**. Trước thanh toán, Admin xác minh để hủy phiên. Sau thanh toán, chọn **Mở tranh chấp** rồi xác minh và xử lý hoàn đủ. Nếu hàng đang vận chuyển, đính kèm ảnh chứng minh thu hồi trước khi hoàn. Kiểm tra các phiên bị dừng của cùng người bán. Duyệt lại trong 48 giờ hoặc để tự hủy. Đơn đã quyết toán chỉ tiếp nhận tố cáo, xử phạt và ghi nhận bồi thường.
+- **Khôi phục tài khoản**. Thử **Quên mật khẩu** ở hộp đăng nhập. Thử **Đổi mật khẩu** trong **Xác minh & bảo mật** với mật khẩu hiện tại và OTP mới. Đổi ví cần ký bằng ví mới, xác minh lại cùng CCCD và chờ Admin duyệt.
 
 ## 8. Xử lý nhanh khi trình diễn
 
@@ -124,7 +100,7 @@ Người bán vào **Đấu giá của tôi → Sản phẩm của tôi → Đ�
 | Có ETH nhưng chưa rút được | **Số dư ví Hardhat** đã nằm trong ví. **Có thể rút từ hợp đồng** là khoản đã được hoàn hoặc ghi có sau khi bán. |
 | Không thấy phiên vừa tạo | Admin kiểm tra giao dịch đã xác nhận. Mở Hồ sơ, chọn đúng mã và tải lại. |
 | Nút thao tác chưa đổi | Chờ vài giây rồi tải lại. Kiểm tra giai đoạn trước khi tua tiếp. |
-| Tệp sai phiên hoặc sai ví | Chọn lại đúng JSON. Không gửi giá tùy ý. Nếu thất lạc tệp thì không thể phục hồi bí mật từ hợp đồng. |
+| Tệp sai phiên hoặc sai ví | Chọn lại đúng JSON. Không gửi giá tùy ý. Với V2, có thể dùng mật khẩu sao lưu riêng. V1 cần đúng tệp gốc. |
 | Có số tiền hoàn nhưng ví chưa tăng | Bấm Rút sau khi nhận lại cọc, đợi xác nhận rồi tính cả phí gas. |
 | RPC không kết nối | Kiểm tra Docker Desktop và `docker compose ps`. Không đặt lại mạng khi đang có phiên cần giữ. |
 

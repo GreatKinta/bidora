@@ -16,6 +16,17 @@ model User {
   nonce String?
   expires DateTime?
   listings Listing[]
+  emailOk Boolean @default(false)
+  session Int @default(0)
+  kyc String @default("NONE")
+  kycNote String @default("")
+  pendingWallet String?
+  lost Boolean @default(false)
+  reputation Int @default(100)
+  buyUntil Int @default(0)
+  sellUntil Int @default(0)
+  recheck Boolean @default(false)
+  restoredAt Int @default(0)
 }
 model Listing {
   id String @id @default(uuid())
@@ -39,4 +50,68 @@ model Listing {
   created DateTime @default(now())
   @@unique([run,lot])
   @@index([product])
+}
+
+model Identity {
+  userId Int @id
+  document String @unique
+  payload String
+  updated DateTime @updatedAt
+}
+model OldWallet {
+  address String @id
+  userId Int
+}
+model Code {
+  id String @id
+  digest String
+  expires DateTime
+  attempts Int @default(0)
+}
+model Backup {
+  id String @id
+  owner Int
+  cipher String
+  created DateTime @default(now())
+}
+model Record {
+  id String @id @default(uuid())
+  run String
+  lot Int
+  actor Int
+  kind String
+  note String
+  image String @default("")
+  stamp Int
+  tx String?
+  @@index([run,lot])
+}
+model Rating {
+  id String @id
+  seller Int
+  buyer Int
+  stars Int
+  review String
+  appeal String @default("")
+  decision String @default("")
+  hidden Boolean @default(false)
+  stamp Int
+}
+model Incident {
+  id String @id
+  userId Int
+  lot Int
+  kind String
+  stamp Int
+  points Int
+  @@index([userId])
+}
+model Mail {
+  id String @id
+  target String
+  subject String
+  text String
+  sent Boolean @default(false)
+  tries Int @default(0)
+  next DateTime @default(now())
 }

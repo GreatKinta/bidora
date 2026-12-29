@@ -1,6 +1,6 @@
 # Kiểm thử Bidora
 
-Bản bàn giao đã được chạy thử trên Docker Desktop với Linux containers. Hai dịch vụ là app và chain. Bộ thử tích hợp dùng SQLite tạm và một tiến trình Hardhat riêng.
+Bản bàn giao đã được chạy thử trên Docker Desktop với Linux containers. Ba dịch vụ gồm app, chain và Mailpit. Bộ thử tích hợp dùng SQLite tạm và một tiến trình Hardhat riêng.
 
 ## Kiểm thử có thể chạy lại bằng Test.cmd
 
@@ -19,10 +19,11 @@ Bản bàn giao đã được chạy thử trên Docker Desktop với Linux cont
 | Kiểm tra nonce | Thử giá trị 0, lệch cao và thấp, sai ví, cùng chain ID nhưng khác khối, có giao dịch chờ | Đạt |
 | Số dư ETH | Đối chiếu số dư ví thử mới với RPC và xác minh quyền truy cập API số dư | Đạt |
 
-## Kiểm tra giao diện đã thực hiện riêng
+## Bổ sung trong V2
 
-- Edge chạy ẩn ở các độ rộng 360, 390, 768, 1024 và 1440 px. Kiểm tra tràn ngang ở trang chủ, thử chuyển sản phẩm nổi bật, mở bộ lọc, tìm kiếm, lưu yêu thích và vào biểu mẫu tài khoản.
-- Bốn phiên trình duyệt độc lập cho Admin, người bán, hai người mua. Đã gửi ảnh, mở phiên, đặt cọc, lưu và nạp tệp JSON, mở giá, thanh toán, nhận lại cọc và rút tiền về ví.
-- Đã thử đổi tài khoản ví khi nhập giá, chọn tệp của người khác và mở sai giá rồi thử lại đúng hạn.
+- Hợp đồng kiểm tra quyền ký xác nhận sao lưu, thanh toán, giới hạn mua mới, hủy sau chốt, hoàn cọc đúng một lần, tạm dừng và tiếp tục, giải ngân đúng hạn, khiếu nại sát hạn, hoàn một phần và bảo toàn tổng tiền.
+- Các nhánh trả hàng gồm hoàn sau nhận, từ chối nhận, mất hàng, không gửi trong 72 giờ, nhận chứng từ gửi trễ, giới hạn một lần gia hạn và thu hồi trước khi giao. Kiểm tra hàng giả trước và sau quyết toán.
+- Kiểm thử JavaScript kiểm tra mã hóa, giải mã, sai mật khẩu, sai phiên, thay đổi bản mã, mã lỗi từ ví và nonce. Kiểm thử tích hợp dùng thư ghi vào thư mục tạm của container, kiểm tra OTP dùng một lần, đổi và đặt lại mật khẩu, KYC, trùng CCCD, đổi ví khi mất quyền truy cập, hạn chế tái phạm, thư nhắc, quyền xem địa chỉ, đánh giá, giao hàng, tranh chấp, tổng phí và khôi phục sau khởi động lại.
+- Thử riêng trên bản sao hai volume V1. Kiểm tra đủ 9 phiên cũ cùng 9 phiên V2. Chromium dùng ví EIP-1193 mô phỏng nối với Hardhat, đăng ký, đọc thư từ Mailpit, tải ảnh KYC, ký ví, sao lưu và khôi phục giá, mở giá, thanh toán ký quỹ và mở danh sách đơn trên màn hình 390 px. Đã thử nhập vận đơn, xác nhận giao, nhận hàng và đánh giá, đối chiếu số dư người bán 2.94 ETH khi giá trúng 3 ETH.
 
-Bài thử trình duyệt sử dụng giao diện ví EIP-1193 mô phỏng, chuyển giao dịch tới tài khoản Hardhat, không thao tác trực tiếp tiện ích MetaMask. Phần chọn mạng, cấp quyền và cửa sổ ký của tiện ích thật cần được thử trên hồ sơ trình duyệt trình diễn. Kiểm thử này không thay thế kiểm toán hợp đồng, kiểm tra chịu tải hay nhận diện mọi thỏa thuận ngoài hệ thống.
+Bài thử trình duyệt tách khỏi Test.cmd. Để kiểm tra thủ công, làm theo [DEMO.md](DEMO.md). Tiện ích MetaMask thật, SMTP bên ngoài, kiểm tra tải và kiểm toán hợp đồng độc lập chưa nằm trong bộ thử này.

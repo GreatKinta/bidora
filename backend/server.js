@@ -1,3 +1,6 @@
+import { access } from './access.js'
+import { operations } from './operations.js'
+import { worker } from './worker.js'
 import express from 'express'
 import cookies from 'cookie-parser'
 import { PrismaClient } from '@prisma/client'
@@ -14,6 +17,9 @@ import {
   run,
   rpc,
   register,
+  fund,
+  legacy,
+  offset,
   bootstrap,
   creation,
   snapshot,
@@ -59,22 +65,43 @@ app.use((req, res, next) => {
     return res.sendStatus(403)
   next()
 })
-app.use(express.json({ limit: '3mb' }), cookies())
+app.use(express.json({ limit: '7mb' }), cookies())
 const fail = (message, status = 400) => {
   throw Object.assign(Error(message), { status })
 }
-const userFields = { id: true, email: true, name: true, wallet: true, admin: true, blocked: true }
+const userFields = {
+  id: true,
+  email: true,
+  name: true,
+  wallet: true,
+  admin: true,
+  blocked: true,
+  emailOk: true,
+  kyc: true,
+  kycNote: true,
+  session: true,
+  pendingWallet: true,
+  lost: true,
+  reputation: true,
+  buyUntil: true,
+  sellUntil: true,
+  recheck: true,
+  restoredAt: true,
+}
 const include = { seller: { select: { wallet: true, name: true } } }
 const opts = { httpOnly: true, sameSite: 'strict', maxAge: 86400000 }
 const auth = async (req, res, next) => {
-  let sub
+  let sub, version
   try {
-    sub = jwt.verify(req.cookies.bidora, key, { algorithms: ['HS256'] }).sub
+    const claims = jwt.verify(req.cookies.bidora, key, { algorithms: ['HS256'] })
+    sub = claims.sub
+    version = claims.version
   } catch {
     fail('Vui lòng đăng nhập lại.', 401)
   }
   req.user = await db.user.findUnique({ where: { id: Number(sub) }, select: userFields })
-  if (!req.user || req.user.blocked) fail('Tài khoản không khả dụng.', 401)
+  if (!req.user || req.user.blocked || version !== req.user.session)
+    fail('Tài khoản không khả dụng.', 401)
   next()
 }
 const admin = (req, res, next) =>
@@ -99,7 +126,8 @@ const form = z.object({
 let pending,
   cache,
   checked = 0
-function getMarket() {
+function getMarket(force = false) {
+  if (force) checked = 0
   if (pending) return pending
   if (Date.now() - checked < 750 && cache) return cache
   pending = snapshot(db)
@@ -111,6 +139,14 @@ function getMarket() {
     .finally(() => (pending = null))
   return pending
 }
+function session(res, u) {
+  const token = jwt.sign({ version: u.session }, key, { subject: String(u.id), expiresIn: '24h' })
+  res.cookie('bidora', token, opts)
+}
+const ctx = { db, app, key, fail, auth, admin, session, getMarket }
+const issue = access(ctx)
+const sync = worker(ctx)
+operations({ ...ctx, sync })
 app.get('/api/config', (_, res) => res.json(config))
 app.get('/api/market', async (req, res) => {
   if (req.query.refresh) checked = 0
@@ -141,8 +177,10 @@ app.post('/api/:mode', async (req, res, next) => {
     u = await db.user.create({ data: { name, email, password: await bcrypt.hash(password, 10) } })
   } else if (!u || u.blocked || !(await bcrypt.compare(password, u.password)))
     fail('Email hoặc mật khẩu không đúng, hoặc tài khoản đã bị khóa.')
-  const token = jwt.sign({}, key, { subject: String(u.id), expiresIn: '24h' })
-  res.cookie('bidora', token, opts).json({ success: true })
+  if (mode === 'register')
+    await issue(u, 'verify').catch(() => console.warn('Use resend verification'))
+  session(res, u)
+  res.json({ success: true })
 })
 // Keep the ETH actually owned by the wallet separate from the contract payout.
 async function walletInfo(address) {
@@ -155,13 +193,24 @@ async function walletInfo(address) {
 }
 app.get('/api/wallet', auth, async (req, res) => {
   const address = getAddress(req.query.address).toLowerCase()
-  if (address !== req.user.wallet && !(req.user.admin && address === config.treasury))
+  if (
+    address !== req.user.wallet &&
+    !(req.user.admin && address === config.treasury) &&
+    !(await db.oldWallet.findFirst({ where: { userId: req.user.id, address } }))
+  )
     fail('Ví không thuộc tài khoản đang đăng nhập.', 403)
   const [info, block, latest] = await Promise.all([
-    walletInfo(address), rpc.getBlock('latest'), rpc.getTransactionCount(address, 'latest'),
+    walletInfo(address),
+    rpc.getBlock('latest'),
+    rpc.getTransactionCount(address, 'latest'),
   ])
   res.set('Cache-Control', 'no-store').json({
-    ...info, address, run, latest, block: block.number, hash: block.hash,
+    ...info,
+    address,
+    run,
+    latest,
+    block: block.number,
+    hash: block.hash,
   })
 })
 app.get(
@@ -179,8 +228,16 @@ app.get(
     res.set('Cache-Control', 'no-store').json({
       ...u,
       walletInfo: await walletInfo(u.wallet),
+      oldWallets: await db.oldWallet.findMany({ where: { userId: u.id } }),
+      history: await db.incident.findMany({
+        where: u.admin ? {} : { userId: u.id },
+        orderBy: { stamp: 'desc' },
+      }),
+      legacyBalance: legacy && u.wallet ? String(await legacy.balance(u.wallet)) : '0',
       balance: u.wallet ? String(await chain.balance(u.wallet)) : '0',
-      ready: !!u.wallet && (u.admin || (await chain.verified(u.wallet))),
+      ready:
+        !!u.wallet &&
+        (u.admin || (u.emailOk && u.kyc === 'OK' && (await chain.verified(u.wallet)))),
       people,
       rows: rows
         .filter((r) => !r.id.startsWith('sample-') || r.run === run)
@@ -194,11 +251,12 @@ app.get(
 )
 app.post('/api/challenge', auth, async (req, res) => {
   const wallet = getAddress(req.body.wallet)
-  if (req.user.admin || (req.user.wallet && getAddress(req.user.wallet) !== wallet))
+  const swap = req.body.swap && req.user.wallet && req.user.emailOk && req.user.kyc === 'OK'
+  if (req.user.admin || (req.user.wallet && getAddress(req.user.wallet) !== wallet && !swap))
     fail('Tài khoản đã có ví khác.')
   const nonce = [
     'Bidora • ' + req.headers.host,
-    'Liên kết ví với tài khoản #' + req.user.id,
+    (swap ? 'Đề nghị đổi ví #' : 'Liên kết ví với tài khoản #') + req.user.id,
     wallet,
     'Hardhat 31337',
     randomUUID(),
@@ -212,12 +270,17 @@ app.post('/api/challenge', auth, async (req, res) => {
 app.post('/api/link', auth, async (req, res) => {
   const u = await db.user.findUnique({ where: { id: req.user.id } })
   const wallet = getAddress(req.body.wallet).toLowerCase()
+  const swap = u.nonce?.includes('Đề nghị đổi ví #') && !!u.wallet && u.wallet !== wallet
   if (
     u.admin ||
+    (await db.oldWallet.findUnique({ where: { address: wallet } })) ||
     [config.admin, config.treasury, config.service].includes(wallet) ||
-    (u.wallet && u.wallet !== wallet)
+    (u.wallet && u.wallet !== wallet && !swap)
   )
     fail('Ví được dành cho vai trò khác.')
+  if (swap && (u.kyc !== 'OK' || (await db.user.findFirst({ where: { wallet } }))))
+    fail('Cần xác minh lại hoặc chọn ví chưa liên kết.')
+  if (u.nonce?.includes('Đề nghị đổi ví #') && !swap) fail('Chọn ví mới khác với ví đã liên kết.')
   if (
     !u.nonce ||
     u.expires < new Date() ||
@@ -227,21 +290,32 @@ app.post('/api/link', auth, async (req, res) => {
     fail('Chữ ký không hợp lệ hoặc đã hết hạn.')
   const changed = await db.user.updateMany({
     where: { id: u.id, nonce: u.nonce },
-    data: { wallet, nonce: null, expires: null },
+    data: {
+      ...(swap ? { pendingWallet: wallet, lost: req.body.lost === true } : { wallet }),
+      nonce: null,
+      expires: null,
+    },
   })
   if (!changed.count) fail('Yêu cầu đã được sử dụng.')
-  await register(wallet)
+  if (!swap) {
+    await fund(wallet)
+    await register({ ...u, wallet })
+  }
   res.json({ success: true })
 })
 app.post('/api/listings', auth, async (req, res) => {
   const u = req.user
-  if (u.admin || !u.wallet || !(await chain.verified(u.wallet)))
-    fail('Hãy liên kết ví trước khi gửi sản phẩm.')
+  if (u.recheck || u.sellUntil > (await getMarket()).clock) fail('Quyền bán đang bị hạn chế.')
+  if (u.admin || !u.wallet || !u.emailOk || u.kyc !== 'OK' || !(await chain.verified(u.wallet)))
+    fail('Hãy liên kết ví và hoàn tất xác minh KYC.')
   let data = { product: randomUUID(), sellerId: u.id }
   if (req.body.parent) {
     const row = await db.listing.findUnique({ where: { id: req.body.parent } })
     if (!row || row.sellerId !== u.id) fail('Không có quyền chỉnh sửa.', 403)
-    const failed = row.run === run && row.lot && (await chain.lot(row.lot)).state === 3n
+    const failed =
+      row.run === run &&
+      row.lot &&
+      (await (row.lot <= offset ? legacy : chain).lot(row.lot)).state === 3n
     if (!failed && !['REJECTED', 'ARCHIVED'].includes(row.status) && !(row.lot && row.run !== run))
       fail('Chưa thể mở lại.')
     data = { ...data, product: row.product, parent: row.id, version: row.version + 1 }
@@ -288,23 +362,48 @@ app.post('/api/review', auth, admin, async (req, res) => {
     if (!log || !(await confirm(db, row, log))) fail('Chưa tìm thấy giao dịch đúng hồ sơ.')
   }
   checked = 0
+  if (req.body.reason) {
+    const seller = await db.user.findUnique({ where: { id: row.sellerId } })
+    if (seller.emailOk)
+      await db.mail.upsert({
+        where: { id: 'reject:' + row.id },
+        create: {
+          id: 'reject:' + row.id,
+          target: seller.email,
+          subject: 'Bidora • Hồ sơ cần sửa',
+          text: row.title + '\n' + req.body.reason,
+        },
+        update: {},
+      })
+  }
   res.json({ ok: true })
 })
 app.post('/api/advance', auth, admin, async (req, res) => {
-  const lot = await chain.lot(z.number().int().positive().parse(req.body.lot))
-  const now = await chainTime(await rpc.getBlock('latest'))
-  const next = [lot.bidEnd, lot.revealEnd, lot.payEnd].find((t) => t > now)
-  if (!next || lot.state > 1n) fail('Phiên đã kết thúc.')
+  const n = z.number().int().positive().parse(req.body.lot)
+  const market = await getMarket(true),
+    lot = market.lots.find((l) => l.lot === n)
+  if (!lot) fail('Không có phiên.')
+  const times = lot.paused
+    ? [lot.paused + 172800]
+    : lot.stage
+      ? [lot.due]
+      : lot.state < 2
+        ? [lot.bidEnd, lot.revealEnd, lot.payEnd]
+        : []
+  const next = times.find((t) => t > market.clock)
+  if (!next) fail('Không còn mốc tự động.')
   await rpc.send('evm_setNextBlockTimestamp', [Number(next)])
   await rpc.send('evm_mine', [])
+  await sync()
   checked = 0
   res.json({ ok: true })
 })
 app.post('/api/block', auth, admin, async (req, res) => {
   const result = await db.user.updateMany({
     where: { id: z.number().int().parse(req.body.id), admin: false },
-    data: { blocked: z.boolean().parse(req.body.blocked) },
+    data: { blocked: z.boolean().parse(req.body.blocked), session: { increment: 1 } },
   })
+  if (result.count) await register(await db.user.findUnique({ where: { id: req.body.id } }))
   res.json(result)
 })
 app.use('/api', (_, res) => res.sendStatus(404))
@@ -312,7 +411,7 @@ app.use(express.static('dist'))
 app.use((err, req, res, next) => {
   const msg =
     err instanceof z.ZodError
-      ? 'Kiểm tra các trường dữ liệu, email và mật khẩu (tối thiểu 8 ký tự).'
+      ? 'Kiểm tra trường dữ liệu ' + (err.issues[0]?.path?.join('.') || 'trong biểu mẫu') + '.'
       : err.code === 'P2002'
         ? 'Ví, email hoặc yêu cầu đã tồn tại.'
         : err.status === 413
@@ -320,7 +419,8 @@ app.use((err, req, res, next) => {
           : err.status
             ? err.message
             : 'Không thể xử lý yêu cầu. Kiểm tra dữ liệu và mạng Hardhat.'
-  if (!err.status) console.error(err.code || err.name)
+  if (!err.status && !(err instanceof z.ZodError) && err.code !== 'P2002')
+    console.error(err.code || err.shortMessage || err.name)
   res.status(err.status || 400).json({ error: msg })
 })
 app.listen(3080, '0.0.0.0', () => console.log('Bidora: http://localhost:3080'))

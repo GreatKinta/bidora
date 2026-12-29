@@ -23,7 +23,24 @@ describe('Bidora', () => {
         [31337, auction.target, n, u.address, price(v), salt],
       ),
     )
-  const bid = (u, v, n = 1) => auction.connect(u).commit(n, digest(u, v, n), { value: dep })
+  const proof = async (u, n, d = ethers.ZeroHash) =>
+    reg.signMessage(
+      ethers.getBytes(
+        ethers.keccak256(
+          ethers.AbiCoder.defaultAbiCoder().encode(
+            ['uint256', 'address', 'uint256', 'address', 'bytes32'],
+            [31337, auction.target, n, u.address, d],
+          ),
+        ),
+      ),
+    )
+  const bid = async (u, v, n = 1) =>
+    auction
+      .connect(u)
+      .commit(n, digest(u, v, n), await proof(u, n, digest(u, v, n)), { value: dep })
+  async function pay(who, val) {
+    return auction.connect(who).pay(1, await proof(who, 1), { value: price(val) })
+  }
   const open = (u, v, n = 1) => auction.connect(u).reveal(n, price(v), salt)
   const at = async (t) => {
     await network.provider.send('evm_setNextBlockTimestamp', [Number(t)])
@@ -52,9 +69,11 @@ describe('Bidora', () => {
     await bad(bid(x, '3'), 'duplicate')
   })
   it('guards deadlines, wrong deposit, edited price, copied commitment and repeated reveal', async () => {
-    await bad(auction.connect(a).commit(1, digest(a, '2'), { value: 1 }), 'time or deposit')
+    await bad(auction.connect(a).commit(1, digest(a, '2'), '0x', { value: 1 }), 'time or deposit')
     await bid(a, '2')
-    await auction.connect(b).commit(1, digest(a, '2'), { value: dep })
+    await auction
+      .connect(b)
+      .commit(1, digest(a, '2'), await proof(b, 1, digest(a, '2')), { value: dep })
     await bad(open(a, '2'), 'reveal time')
     await at(l.bidEnd)
     await bad(bid(c, '2'), 'time or deposit')
@@ -80,12 +99,18 @@ describe('Bidora', () => {
     ])
       await open(u, v)
     await at(l.revealEnd)
-    await bad(auction.connect(b).pay(1, { value: price('1.6') }), 'not payable')
-    await bad(auction.connect(c).pay(1, { value: price('1.5') }), 'amount')
-    await auction.connect(c).pay(1, { value: price('1.6') })
+    await bad(pay(b, '1.6'), 'not payable')
+    await bad(pay(c, '1.5'), 'amount')
+    await pay(c, '1.6')
     await bad(auction.connect(c).refund(1), 'no refund')
     await bad(auction.withdraw(), 'empty')
-    assert.equal(await auction.balance(seller.address), price('1.8'))
+    assert.equal(await auction.balance(seller.address), 0n)
+    await auction.connect(reg).shipping(1, 1, 0, salt)
+    await auction.connect(reg).shipping(1, 2, 0, salt)
+    await auction.connect(reg).shipping(1, 3, 0, salt)
+    await auction.connect(c).receiveGoods(1)
+    assert.equal(await auction.balance(seller.address), price('1.764'))
+    await auction.connect(fund).withdraw()
     for (const u of [a, b]) {
       await auction.connect(u).refund(1)
       await bad(auction.connect(u).refund(1), 'no refund')
@@ -105,7 +130,7 @@ describe('Bidora', () => {
     await open(b, '2')
     await open(c, '1.5')
     await at(l.payEnd)
-    await bad(auction.connect(b).pay(1, { value: price('1.8') }), 'not payable')
+    await bad(pay(b, '1.8'), 'not payable')
     await auction.connect(x).finalize(1)
     await bad(auction.finalize(1), 'nothing due')
     assert.equal(await auction.balance(fund.address), 2n * dep)
@@ -114,7 +139,9 @@ describe('Bidora', () => {
     await auction.create(...args('second'))
     await auction.connect(c).refund(1)
     assert.equal(await auction.balance(c.address), dep)
-    await auction.connect(c).commit(2, digest(c, '1.5', 1), { value: dep })
+    await auction
+      .connect(c)
+      .commit(2, digest(c, '1.5', 1), await proof(c, 2, digest(c, '1.5', 1)), { value: dep })
     await at((await auction.lot(2)).bidEnd)
     await bad(open(c, '1.5', 2), 'mismatch')
   })

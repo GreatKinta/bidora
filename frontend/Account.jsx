@@ -3,6 +3,9 @@ import { Wallet, Plus, Clock3, ArrowRight } from 'lucide-react'
 import { api, useApp, cats, eq, short, code, eth, Empty, Copy } from './core'
 import WalletAccess from './WalletAccess'
 import { Card } from './Market'
+import { Inbox } from './Orders'
+import { Security, Violations } from './Security'
+import { transact } from './core'
 import { History } from './Detail'
 const labels = {
   OPEN: 'Đã mở phiên',
@@ -90,18 +93,19 @@ function Row({ row }) {
 }
 export function Account() {
   const { me, link, go, act, tx, lots, events, busy, penalties } = useApp()
-  const [tab, set] = useState(0)
+  const { config, param, now } = useApp()
+  const [tab, set] = useState(
+    param === 'security' ? 'Xác minh & bảo mật' : param === 'orders' ? 'Đơn hàng' : '',
+  )
   const mine = events.filter((e) => eq(e.wallet, me.wallet))
   const bids = lots.filter((l) =>
     mine.some((e) => e.type === 'Committed' && Number(e.id) === l.lot),
   )
   const rows =
-    me.admin && tab === 0
-      ? me.rows.filter((r) => ['PENDING', 'RELIST'].includes(r.status))
-      : me.rows
+    me.admin && !tab ? me.rows.filter((r) => ['PENDING', 'RELIST'].includes(r.status)) : me.rows
   const tabs = me.admin
-    ? ['Chờ duyệt', 'Hồ sơ', 'Người dùng', 'Giao dịch']
-    : ['Sản phẩm của tôi', 'Đã đặt giá', 'Giao dịch']
+    ? ['Chờ duyệt', 'Hồ sơ', 'Người dùng', 'Đơn hàng', 'Xác minh & bảo mật', 'Uy tín', 'Giao dịch']
+    : ['Sản phẩm của tôi', 'Đã đặt giá', 'Đơn hàng', 'Xác minh & bảo mật', 'Uy tín', 'Giao dịch']
   return (
     <section className="stack">
       <div className="between">
@@ -118,14 +122,14 @@ export function Account() {
           <h3>{me.name}</h3>
           <p>{me.email}</p>
         </div>
-        {me.ready ? (
+        {me.wallet ? (
           <span className="row">
             <Wallet size={17} />
             <Copy value={me.wallet} />
           </span>
         ) : (
           <button className="btn dark" disabled={busy} onClick={link}>
-            {me.wallet ? 'Đồng bộ lại ví' : 'Liên kết MetaMask'}
+            Liên kết MetaMask
           </button>
         )}
         {!me.admin && (
@@ -139,13 +143,40 @@ export function Account() {
         )}
       </div>
       <WalletAccess />
+      {!me.ready && !me.admin && (
+        <div className="notice between">
+          <span>
+            {!me.emailOk
+              ? 'Cần xác minh email'
+              : me.kyc === 'PENDING'
+                ? 'Hồ sơ đang chờ Admin duyệt'
+                : 'Hãy xác minh danh tính để tham gia đấu giá'}
+          </span>
+          <button className="link" onClick={() => set('Xác minh & bảo mật')}>
+            Mở xác minh →
+          </button>
+        </div>
+      )}
+      {me.legacyBalance !== '0' && (
+        <button
+          className="btn light"
+          onClick={() =>
+            act(
+              () => transact({ ...config, ...config.legacy }, me.wallet, 'withdraw'),
+              'Đã rút tiền phiên cũ',
+            )
+          }
+        >
+          Rút {eth(me.legacyBalance)} ETH từ hợp đồng cũ
+        </button>
+      )}
       {me.admin && (
         <div className="panel between">
           {[
             ['Người dùng', me.people.filter((u) => !u.admin).length],
             ['Chờ duyệt', me.rows.filter((r) => ['PENDING', 'RELIST'].includes(r.status)).length],
             ['Đang diễn ra', lots.filter((l) => l.state < 2).length],
-            ['Đã bán', lots.filter((l) => l.state === 2).length],
+            ['Đã bán', lots.filter((l) => l.stage === 7 || (l.legacy && l.state === 2)).length],
             ['Tổng tiền phạt', eth(penalties) + ' ETH'],
           ].map(([label, n]) => (
             <div key={label}>
@@ -155,16 +186,26 @@ export function Account() {
           ))}
         </div>
       )}
-      <div className="chips">
+      <div className="chips accountChips">
         {tabs.map((t, i) => (
-          <button key={t} className={i === tab ? 'active' : ''} onClick={() => set(i)}>
+          <button
+            key={t}
+            className={t === (tab || tabs[0]) ? 'active' : ''}
+            onClick={() => set(i ? t : '')}
+          >
             {t}
           </button>
         ))}
       </div>
-      {tab === tabs.length - 1 ? (
+      {tab === 'Đơn hàng' ? (
+        <Inbox />
+      ) : tab === 'Xác minh & bảo mật' ? (
+        <Security />
+      ) : tab === 'Uy tín' ? (
+        <Violations />
+      ) : tab === 'Giao dịch' ? (
         <History events={me.admin ? events : mine} />
-      ) : tab === 2 ? (
+      ) : tab === 'Người dùng' ? (
         <div className="panel">
           {me.people.map((p) => (
             <div className="line" key={p.id}>
@@ -184,7 +225,7 @@ export function Account() {
             </div>
           ))}
         </div>
-      ) : tab === 1 && !me.admin ? (
+      ) : tab === 'Đã đặt giá' && !me.admin ? (
         bids.length ? (
           <div className="catalog">
             {bids.map((l) => (
@@ -212,13 +253,13 @@ export function Sell() {
   const [image, set] = useState(row?.image || ''),
     [err, issue] = useState('')
   if (me.admin) return <Empty>Hãy dùng tài khoản người bán để gửi hồ sơ.</Empty>
-  if (!me.ready)
+  if (!me.ready || me.recheck)
     return (
       <section className="panel stack welcome">
-        <h2>Liên kết ví người bán</h2>
+        <h2>Xác minh người bán</h2>
         <p>Tiền bán sản phẩm sẽ được ghi nhận cho ví này.</p>
-        <button className="btn primary" onClick={link}>
-          Liên kết MetaMask
+        <button className="btn primary" onClick={() => go('account/security')}>
+          Mở xác minh và liên kết ví
         </button>
       </section>
     )

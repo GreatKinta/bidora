@@ -1,6 +1,6 @@
 name: bidora
 x-base: &base
-  image: bidora-local:1
+  image: ${BIDORA_IMAGE:-bidora-local:2}
   init: true
   restart: unless-stopped
   logging:
@@ -8,6 +8,10 @@ x-base: &base
       max-size: "8m"
       max-file: "2"
 services:
+  mailpit:
+    image: axllent/mailpit@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    restart: unless-stopped
+    ports: ["127.0.0.1:${MAIL_PORT:-8025}:8025"]
   chain:
     <<: *base
     build: .
@@ -15,7 +19,7 @@ services:
       BIDORA_CHAIN_DIR: /chain
     volumes: ["bidora-chain:/chain"]
     command: ["node_modules/.bin/hardhat", "node", "--hostname", "0.0.0.0"]
-    ports: ["127.0.0.1:8545:8545"]
+    ports: ["127.0.0.1:${CHAIN_PORT:-8545}:8545"]
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8545',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:1,jsonrpc:'2.0',method:'eth_chainId',params:[]})}).then(r=>r.json()).then(r=>process.exit(r.result==='0x7a69'?0:1))"]
       interval: 8s
@@ -26,14 +30,23 @@ services:
     <<: *base
     pull_policy: never
     depends_on:
+      mailpit:
+        condition: service_started
       chain:
         condition: service_healthy
         restart: true
     environment:
       RPC: http://chain:8545
+      MAIL_PORT: ${MAIL_PORT:-8025}
+      MAIL_MODE: ${MAIL_MODE:-demo}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-}
       BIDORA_PERSIST: "1"
     volumes: ["bidora-data:/data"]
-    ports: ["127.0.0.1:3080:3080"]
+    ports: ["127.0.0.1:${APP_PORT:-3080}:3080"]
     command: ["sh","-ec","touch /data/bidora.db; node_modules/.bin/prisma db push --skip-generate; exec node backend/server.js"]
     healthcheck:
       test: ["CMD","node","-e","fetch('http://127.0.0.1:3080/api/config').then(r=>process.exit(r.ok?0:1))"]

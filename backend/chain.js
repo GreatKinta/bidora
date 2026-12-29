@@ -1,6 +1,16 @@
 import fs from 'node:fs'
 import { randomUUID } from 'node:crypto'
-import { JsonRpcProvider, ContractFactory, Contract, parseEther, id, ZeroAddress } from 'ethers'
+import {
+  AbiCoder,
+  getBytes,
+  keccak256,
+  JsonRpcProvider,
+  ContractFactory,
+  Contract,
+  parseEther,
+  id,
+  ZeroAddress,
+} from 'ethers'
 export const dir = process.env.DATA_DIR || '.local'
 fs.mkdirSync(dir, { recursive: true })
 export const rpc = new JsonRpcProvider(process.env.RPC || 'http://127.0.0.1:8545', 31337, {
@@ -13,45 +23,98 @@ const [admin, service, treasury, seller] = addresses
 const meta = await rpc.send('hardhat_metadata', [])
 if (meta.chainId !== 31337) throw Error('Expected local Hardhat')
 export const persistent = process.env.BIDORA_PERSIST === '1'
-export const networkRun = async () => persistent
-  ? (await rpc.send('bidora_status', [])).run
-  : (await rpc.send('hardhat_metadata', [])).instanceId
+export const networkRun = async () =>
+  persistent
+    ? (await rpc.send('bidora_status', [])).run
+    : (await rpc.send('hardhat_metadata', [])).instanceId
 export const run = await networkRun()
 const adminSigner = await rpc.getSigner(0)
 const serviceSigner = await rpc.getSigner(1)
-const state = dir + '/network.json'
+const previous = dir + '/network.json'
+const v1 = fs.existsSync(previous) ? JSON.parse(fs.readFileSync(previous)) : null
+if (v1?.persistent && (!persistent || v1.run !== run))
+  throw Error('Restore matching Bidora V1 volumes')
+export const legacy =
+  v1?.run === run
+    ? new Contract(
+        v1.address,
+        JSON.parse(fs.readFileSync('.local/contractV1.json')).abi,
+        adminSigner,
+      )
+    : null
+const state = dir + '/network-v2.json'
 const old = fs.existsSync(state) ? JSON.parse(fs.readFileSync(state)) : null
 async function load() {
   if (old?.persistent && (old.run !== run || !persistent))
     throw Error('Wrong Hardhat volume. Restore the matching Bidora chain and database.')
   if (old?.run === run && (await rpc.getCode(old.address)) !== '0x')
     return new Contract(old.address, artifact.abi, adminSigner)
-  if (old?.persistent || (persistent && (await rpc.getBlockNumber()) !== 0))
+  if (old?.persistent || (!legacy && persistent && (await rpc.getBlockNumber()) !== 0))
     throw Error('Missing contract or database. Check both Bidora volumes before continuing.')
-  const contract = await new ContractFactory(artifact.abi, artifact.bytecode, adminSigner).deploy(
+  const contract = await new ContractFactory(artifact.abi, artifact.bytecode, serviceSigner).deploy(
     admin,
     service,
     treasury,
   )
   await contract.waitForDeployment()
-  fs.writeFileSync(state + '.tmp', JSON.stringify({ run, address: contract.target, persistent }), { flush: true })
+  fs.writeFileSync(state + '.tmp', JSON.stringify({ run, address: contract.target, persistent }), {
+    flush: true,
+  })
   fs.renameSync(state + '.tmp', state)
-  return contract
+  return contract.connect(adminSigner)
 }
 export const chain = await load()
-export const config = { address: chain.target, run, persistent, admin, service, treasury, abi: artifact.abi }
+export const offset = legacy ? Number(await legacy.count()) : 0
+if (offset && (await chain.count()) === 0n)
+  await (await chain.connect(serviceSigner).startAfter(offset)).wait()
+export const config = {
+  demoMail: process.env.MAIL_MODE !== 'smtp',
+  mailPort: process.env.MAIL_PORT || 8025,
+  legacy: legacy
+    ? {
+        address: legacy.target,
+        abi: legacy.interface.fragments.map((f) => JSON.parse(f.format('json'))),
+        offset,
+      }
+    : null,
+  address: chain.target,
+  run,
+  persistent,
+  admin,
+  service,
+  treasury,
+  abi: artifact.abi,
+}
 let queue = Promise.resolve()
-export function register(wallet) {
-  const task = queue.then(async () => {
-    if (!(await chain.verified(wallet))) {
-      // Only on this local Hardhat instance. Never request a user's private key.
-      if ((await rpc.getBalance(wallet)) === 0n)
-        await rpc.send('hardhat_setBalance', [wallet, '0x' + parseEther('10').toString(16)])
-      await (await chain.connect(serviceSigner).register(wallet)).wait()
-    }
-  })
+export function send(method, ...args) {
+  const task = queue.then(async () => (await chain.connect(serviceSigner)[method](...args)).wait())
   queue = task.catch(() => {})
   return task
+}
+export async function ticket(n, who, digest) {
+  const h = keccak256(
+    AbiCoder.defaultAbiCoder().encode(
+      ['uint256', 'address', 'uint256', 'address', 'bytes32'],
+      [31337, chain.target, n, who, digest],
+    ),
+  )
+  return serviceSigner.signMessage(getBytes(h))
+}
+export async function fund(wallet) {
+  if ((await rpc.getBalance(wallet)) === 0n)
+    await rpc.send('hardhat_setBalance', [wallet, '0x' + parseEther('10').toString(16)])
+}
+export async function register(u) {
+  if (!u.wallet || u.admin) return
+  const active = !!(u.emailOk && u.kyc === 'OK' && !u.blocked)
+  const sell = u.recheck ? 2147483647 : u.sellUntil
+  const [v, b, s] = await Promise.all([
+    chain.verified(u.wallet),
+    chain.buyLock(u.wallet),
+    chain.sellLock(u.wallet),
+  ])
+  if (v !== active || Number(b) !== u.buyUntil || Number(s) !== sell)
+    await send('permissions', u.wallet, active, u.buyUntil, sell)
 }
 export function creation(row) {
   const { product, version, title, category, description, image, floor, deposit, minutes } = row
@@ -184,12 +247,19 @@ export async function bootstrap(db, password) {
     create: { name: 'Bidora Studio', email: 'seller@bidora.local', password, wallet: seller },
     update: {},
   })
-  await db.user.updateMany({ where: { admin: true }, data: { wallet: admin } })
+  await db.user.updateMany({
+    where: { admin: true },
+    data: { wallet: admin, emailOk: true, kyc: 'OK' },
+  })
+  await db.user.updateMany({
+    where: { id: demo.id, kyc: 'NONE' },
+    data: { emailOk: true, kyc: 'OK' },
+  })
   for (const u of await db.user.findMany({ where: { admin: false, wallet: { not: null } } }))
-    await register(u.wallet)
+    await register(u)
   const creations = await chain.queryFilter(chain.filters.Created())
   for (const [i, title, category, floor, deposit, mins, description] of samples) {
-    const key = 'sample-' + run + '-' + i
+    const key = 'sample-v2-' + run + '-' + i
     const row = await db.listing.upsert({
       where: { id: key },
       update: {},
@@ -208,7 +278,13 @@ export async function bootstrap(db, password) {
       },
       include,
     })
-    if (row.lot) continue
+    if (
+      row.lot ||
+      !(await chain.verified(row.seller.wallet)) ||
+      (await chain.sellLock(row.seller.wallet)) >
+        BigInt(await chainTime(await rpc.getBlock('latest')))
+    )
+      continue
     const previous = creations.find((e) => e.args.request === id(key))
     if (previous) await confirm(db, row, previous)
     else {
@@ -222,12 +298,21 @@ export function logEntry(e) {
   return { ...data, type: e.eventName, hash: e.transactionHash, block: e.blockNumber }
 }
 export async function snapshot(db) {
-  const [head, events, fees] = await Promise.all([
-    rpc.getBlock('latest'),
-    chain.queryFilter('*'),
-    chain.penalties(),
-  ])
-  const created = events.filter((e) => e.eventName === 'Created')
+  const [head, current, fees, oldEvents, revenue, oldPenalties, legacyTreasury] = await Promise.all(
+    [
+      rpc.getBlock('latest'),
+      chain.queryFilter('*'),
+      chain.penalties(),
+      legacy ? legacy.queryFilter('*') : [],
+      chain.fees(),
+      legacy ? legacy.penalties() : 0n,
+      legacy ? legacy.balance(treasury) : 0n,
+    ],
+  )
+  const events = [...oldEvents, ...current].sort(
+    (a, b) => a.blockNumber - b.blockNumber || a.index - b.index,
+  )
+  const created = current.filter((e) => e.eventName === 'Created')
   for (const row of await db.listing.findMany({
     where: { status: { in: ['PENDING', 'RELIST'] } },
     include,
@@ -242,11 +327,33 @@ export async function snapshot(db) {
   })
   const lots = await Promise.all(
     rows.map(async (row) => {
-      const l = await chain.lot(row.lot)
+      const n = row.lot,
+        prior = n <= offset
+      const [l, o, paused, fake, collected] = await Promise.all([
+        (prior ? legacy : chain).lot(n),
+        prior ? null : chain.orders(n),
+        prior ? 0 : chain.paused(n),
+        prior ? false : chain.counterfeit(n),
+        prior ? true : chain.collected(n),
+      ])
       const { sellerId, reason, ...publicRow } = row
       if (row.image.startsWith('data:')) publicRow.image = '/api/image/' + row.id
       return {
         ...publicRow,
+        seller: { name: row.seller.name, wallet: l.seller.toLowerCase() },
+        legacy: prior,
+        paused: Number(paused),
+        fake,
+        collected,
+        stage: Number(o?.stage || 0),
+        previous: Number(o?.previous || 0),
+        due: Number(o?.due || 0),
+        updated: Number(o?.updated || 0),
+        refund: String(o?.refund || 0),
+        fault: Number(o?.fault || 0),
+        tracked: !!o?.tracked,
+        returnTracked: !!o?.returnTracked,
+        extended: !!o?.extended,
         bidEnd: Number(l.bidEnd),
         revealEnd: Number(l.revealEnd),
         payEnd: Number(l.payEnd),
@@ -264,7 +371,9 @@ export async function snapshot(db) {
     events: events.filter((e) => e.fragment && e.eventName !== 'Registered').map(logEntry),
     block: head.number,
     clock: await chainTime(head),
-    penalties: String(fees),
+    fees: String(revenue),
+    penalties: String(fees + oldPenalties),
+    legacyTreasury: String(legacyTreasury),
   }
 }
 // Hardhat's virtual timestamp keeps moving between blocks, even after a time jump.

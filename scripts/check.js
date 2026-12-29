@@ -6,13 +6,26 @@ import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import assert from 'node:assert/strict'
 import { ethers } from 'ethers'
-execFileSync(process.execPath, ['--test', 'scripts/nonce.test.js', 'scripts/wallet-errors.test.js'], {
-  stdio: 'inherit',
-})
+import { seal, unseal } from '../frontend/backup.js'
+execFileSync(
+  process.execPath,
+  [
+    '--test',
+    'scripts/policy.test.js',
+    'scripts/backup.test.js',
+    'scripts/nonce.test.js',
+    'scripts/wallet-errors.test.js',
+  ],
+  {
+    stdio: 'inherit',
+  },
+)
 const dir = mkdtempSync(join(tmpdir(), 'bidora-check-'))
 const env = {
   ...process.env,
   DATA_DIR: dir,
+  TEST_MAIL_DIR: dir,
+  MAIL_MODE: 'demo',
   DATABASE_URL: 'file:' + dir + '/test.db',
   RPC: 'http://127.0.0.1:8545',
   BIDORA_CHAIN_DIR: dir + '/chain',
@@ -31,7 +44,10 @@ const signer = (i) =>
     "m/44'/60'/0'/0/" + i,
   )
 const node = () =>
-  spawn('node_modules/.bin/hardhat', ['node', '--hostname', '0.0.0.0'], { env, stdio: ['ignore', 'ignore', 'inherit'] })
+  spawn('node_modules/.bin/hardhat', ['node', '--hostname', '0.0.0.0'], {
+    env,
+    stdio: ['ignore', 'ignore', 'inherit'],
+  })
 let hh = node(),
   api
 async function waitFor(fn) {
@@ -45,8 +61,11 @@ async function waitFor(fn) {
 }
 async function start() {
   await waitFor(async () => {
-    const r = await fetch(env.RPC, { method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'bidora_status', params: [] }) })
+    const r = await fetch(env.RPC, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'bidora_status', params: [] }),
+    })
     return !!(await r.json()).result?.run
   })
   api = spawn(process.execPath, ['backend/server.js'], { env, stdio: 'inherit' })
@@ -91,6 +110,41 @@ async function main() {
   await user('register', credentials, 400)
   await user('review', {}, 403)
   await user('listings', {}, 400)
+  function otp(target, subject = 'Xác minh email') {
+    const msgs = readFileSync(dir + '/outbox', 'utf8')
+      .trim()
+      .split('\n')
+      .map((x) => JSON.parse(x))
+    return msgs
+      .reverse()
+      .find((m) => m.to[0].address === target && m.subject.startsWith(subject))
+      .text.match(/\d{6}/)[0]
+  }
+  const image = 'data:image/png;base64,iVBORw0KGgo='
+  async function kyc(who, doc) {
+    const { email, id } = await who('me')
+    const code = otp(email)
+    await who('email', { code })
+    if (doc === '000000000009')
+      await who(
+        'identity',
+        {
+          fullName: 'Demo Test',
+          number: '000000000008',
+          dob: '2001-01-01',
+          photos: [image, image, image],
+        },
+        400,
+      )
+    await who('identity', {
+      fullName: 'Demo Test',
+      number: doc,
+      dob: '2001-01-01',
+      photos: [image, image, image],
+    })
+    await admin('kyc', { id, approve: true })
+    assert((await who('me')).ready)
+  }
   await user('logout', {})
   await user('login', { ...credentials, password: 'invalid-password' }, 400)
   await user('login', credentials)
@@ -98,6 +152,10 @@ async function main() {
   await other('register', { ...credentials, email: 'other@example.org' })
   await link(other, 8, 400)
   await link(other, 9)
+  await user('listings', {}, 400)
+  await kyc(user, '000000000008')
+  await kyc(other, '000000000009')
+  await other('identity/' + (await user('me')).id, undefined, 403)
   const stranger = session()
   await stranger('register', { ...credentials, email: 'guest@example.org' })
   const fresh = ethers.Wallet.createRandom()
@@ -122,10 +180,13 @@ async function main() {
   await user('wallet?address=' + fresh.address, undefined, 403)
   await session()('wallet?address=' + fresh.address, undefined, 401)
   console.log('PASS wallet balance, nonce, chain identity and access checks')
+  await kyc(stranger, '000000000010')
   const guest = (await stranger('me')).id
   await admin('block', { id: guest, blocked: true })
   await stranger('me', undefined, 401)
   await admin('block', { id: guest, blocked: false })
+  await stranger('me', undefined, 401)
+  await stranger('login', { ...credentials, email: 'guest@example.org' })
   assert.equal((await stranger('me')).ready, true)
   console.log('PASS fresh wallet, signature mismatch, test funding and login lock')
   console.log('PASS registration, sessions, roles, signature replay, wallet uniqueness')
@@ -179,7 +240,14 @@ async function main() {
         [31337, c.target, n, signer(9).address, ethers.parseEther('2'), ethers.ZeroHash],
       ),
     )
-    await (await bidder.commit(n, hash, { value: ethers.parseEther('0.2') })).wait()
+    const info = { tag: n + ':' + c.target, price: '2', salt: ethers.ZeroHash }
+    const password = 'buyer-password'
+    const cipher = await seal(info, password)
+    const { proof } = await other('backup/' + n, { digest: hash, cipher })
+    await (await bidder.commit(n, hash, proof, { value: ethers.parseEther('0.2') })).wait()
+    const stored = await other('backup/' + n)
+    assert.deepEqual(await unseal(stored.cipher, password, info.tag), info)
+    await user('backup/' + n, undefined, 404)
   }
   const next = async (n) => admin('advance', { lot: n })
   const stop = (child, signal = 'SIGTERM') =>
@@ -189,7 +257,8 @@ async function main() {
     })
   async function restart() {
     const before = await user('market?refresh=1')
-    const nonces = async () => Promise.all([0, 1, 8, 9].map(i => rpc.getTransactionCount(signer(i).address)))
+    const nonces = async () =>
+      Promise.all([0, 1, 8, 9].map((i) => rpc.getTransactionCount(signer(i).address)))
     const counts = await nonces()
     await stop(api)
     await stop(hh, 'SIGKILL')
@@ -205,11 +274,15 @@ async function main() {
     assert.equal(await checkRPC.getBalance(fresh.address), ethers.parseEther('10') - mined.fee - 1n)
     assert.equal((await rpc.getTransactionReceipt(transfer.hash)).blockHash, mined.blockHash)
     assert.equal((await stranger('me')).walletInfo.nonce, 1)
-    console.log('PASS recovered network, time, event hashes, balances, deadlines and nonces', after.block)
+    console.log(
+      'PASS recovered network, time, event hashes, balances, deadlines and nonces',
+      after.block,
+    )
   }
   await bid(lot)
   await user('advance', { lot }, 403)
   await next(lot)
+  assert(readFileSync(dir + '/outbox', 'utf8').includes('• Mở giá'))
   assert((await user('market?refresh=1')).clock >= Number((await c.lot(lot)).bidEnd))
   await next(lot)
   await (await bidder.finalize(lot)).wait()
@@ -222,8 +295,14 @@ async function main() {
   await next(again)
   await (await bidder.reveal(again, ethers.parseEther('2'), ethers.ZeroHash)).wait()
   await next(again)
+  assert(readFileSync(dir + '/outbox', 'utf8').includes('• Thanh toán giá trúng'))
   await next(again)
-  await (await bidder.finalize(again)).wait()
+  assert.equal((await c.lot(again)).state, 3n)
+  assert((await other('me')).buyUntil > 0)
+  await other('backup/' + again, { digest: ethers.id('test'), cipher: 'x'.repeat(128) }, 403)
+  // Move past the seven-day restriction on this disposable chain.
+  await rpc.send('evm_setNextBlockTimestamp', [(await other('me')).buyUntil + 1])
+  await rpc.send('evm_mine', [])
   const revised = await user('listings', { ...form, parent: r.id, floor: '1.1' })
   assert.equal((await user('me')).rows.find((x) => x.id === revised.id).status, 'PENDING')
   const final = await approve(revised)
@@ -232,18 +311,92 @@ async function main() {
   await restart()
   await (await bidder.reveal(final, ethers.parseEther('2'), ethers.ZeroHash)).wait()
   await next(final)
-  await (await bidder.pay(final, { value: ethers.parseEther('1.8') })).wait()
-  assert.equal((await user('me')).balance, String(ethers.parseEther('2')))
+  const { proof } = await other('orders/' + final, {
+    kind: 'address',
+    note: 'Demo · 0123456789 · 123 demo shipping',
+  })
+  await (await bidder.pay(final, proof, { value: ethers.parseEther('1.8') })).wait()
+  assert.equal((await user('me')).balance, '0')
+  const order = 'orders/' + final
+  await stranger(order, undefined, 403)
+  await user(order, { kind: 'track', note: 'VN12345' }, 400)
+  await user(order, { kind: 'track', note: 'VN12345', returnAddress: '123 Demo Street' })
+  assert((await other(order)).records.some((r) => r.note.includes('123 Demo Street')))
+  await admin(order, { kind: 'accept', note: 'Đã bàn giao' })
+  await admin(order, { kind: 'deliver', note: 'Giao thành công' })
+  await other(order, { kind: 'dispute', note: 'Trầy xước', image })
+  await admin(order, { kind: 'decide', note: 'Hoàn một phần', amount: '0.5' })
+  await other(order, { kind: 'rate', note: 'Đã xử lý', stars: 4 })
+  await other(order, { kind: 'rate', note: 'Đã xử lý', stars: 4 }, 400)
+  assert.equal((await user('me')).balance, String(ethers.parseEther('1.47')))
+  assert.equal(await c.fees(), ethers.parseEther('0.03'))
+  assert.equal((await user('me')).reputation, 85)
+  assert((await other('me')).buyUntil < (await other('market')).clock)
+  console.log(
+    'PASS encrypted backup gate, address privacy, shipping, disputes, fee, review and restrictions',
+  )
   assert.equal((await user('market')).penalties, String(ethers.parseEther('0.4')))
   await user('listings', { parent: revised.id, reuse: true }, 400)
   console.log('PASS no reveal, relist, changed terms, default, settlement, totals')
   await stop(api)
   await start()
-  assert.equal((await user('me')).balance, String(ethers.parseEther('2')))
+  assert.equal((await user('me')).balance, String(ethers.parseEther('1.47')))
   await restart()
-  assert.equal((await user('me')).balance, String(ethers.parseEther('2')))
+  assert.equal((await user('me')).balance, String(ethers.parseEther('1.47')))
   assert.equal((await user('market')).penalties, String(ethers.parseEther('0.4')))
+  await user('password/change', { current: credentials.password })
+  const changeCode = otp(credentials.email, 'Đổi mật khẩu')
+  await user('password/change', {
+    current: credentials.password,
+    code: changeCode,
+    password: 'password-updated',
+  })
+  await user('password/reset', { email: credentials.email })
+  const code = otp(credentials.email, 'Khôi phục')
+  await user('password/reset', { email: credentials.email, code, password: credentials.password })
+  await user(
+    'password/reset',
+    { email: credentials.email, code, password: 'another-password' },
+    400,
+  )
+  await user('login', credentials)
+  assert.equal((await user('me')).wallet, owner.toLowerCase())
+  console.log('PASS OTP verification, reset, change and replay')
   console.log('PASS independent API restart, settlement and penalties after restart')
+  const a1 = await approve(await user('listings', form))
+  const a2 = await approve(await user('listings', form))
+  await bid(a1)
+  await bid(a2)
+  await admin('orders/' + a1, { kind: 'fake', note: 'Xác minh hàng giả' })
+  assert.equal((await c.lot(a1)).state, 4n)
+  assert.equal(await c.balance(signer(9).address), ethers.parseEther('0.7'))
+  assert((await c.paused(a2)) > 0n)
+  await next(a2)
+  assert.equal((await c.lot(a2)).state, 4n)
+  assert.equal(await c.balance(signer(9).address), ethers.parseEther('0.9'))
+  assert.equal((await user('me')).reputation, 25)
+  await user('listings', form, 400)
+  console.log(
+    'PASS counterfeit review, automatic pause, 48h cancellation, refund once and seller lock',
+  )
+  const change = { wallet: signer(11).address, swap: true }
+  const req = await other('challenge', change)
+  await other('link', { ...change, lost: true, signature: await signer(11).signMessage(req.nonce) })
+  await other('identity', {
+    fullName: 'Demo Test',
+    number: '000000000009',
+    dob: '2001-01-01',
+    photos: [image, image, image],
+  })
+  await admin('kyc', { id: (await other('me')).id, approve: true })
+  assert.equal((await other('me')).wallet, change.wallet.toLowerCase())
+  assert((await other('inbox')).some((item) => item.lot === final))
+  assert.equal((await other(order)).rating.stars, 4)
+  assert.equal((await other('me')).balance, '0')
+  assert.equal(await c.balance(signer(9).address), ethers.parseEther('0.9'))
+  assert.equal(await c.verified(signer(9).address), false)
+  console.log('PASS lost wallet exception, no balance transfer')
+  await restart()
 }
 try {
   await main()

@@ -15,12 +15,23 @@ import {
 } from 'lucide-react'
 import { Context, useApp, api, Modal, Empty, linkWallet, transact } from './core'
 import { walletError } from './wallet-errors.js'
+import { Passwords, Verify } from './Security'
 import Market from './Market'
 import { Detail, Ledger } from './Detail'
 import { Account, Sell } from './Account'
 
 function Auth() {
   const { dialog, setDialog, act, busy, error, setError } = useApp()
+  if (dialog === 'forgot' || dialog === 'verify')
+    return (
+      <Modal
+        close={() => setDialog('')}
+        title={dialog === 'forgot' ? 'Khôi phục mật khẩu' : 'Xác minh email'}
+      >
+        {dialog === 'forgot' ? <Passwords reset /> : <Verify />}
+        {error && <p className="notice">{error}</p>}
+      </Modal>
+    )
   const join = dialog === 'register'
   return (
     <Modal title={join ? 'Tạo tài khoản' : 'Đăng nhập'} close={() => setDialog('')}>
@@ -32,9 +43,9 @@ function Auth() {
           act(
             async () => {
               await api(dialog, data)
-              setDialog('')
+              setDialog(join ? 'verify' : '')
             },
-            join ? 'Đã tạo tài khoản. Hãy liên kết ví.' : 'Đã đăng nhập',
+            join ? 'Đã tạo tài khoản. Kiểm tra OTP.' : 'Đã đăng nhập',
           )
         }}
       >
@@ -68,6 +79,11 @@ function Auth() {
           {join ? 'Đăng ký' : 'Đăng nhập'}
         </button>
       </form>
+      {!join && (
+        <button className="link" onClick={() => setDialog('forgot')}>
+          Quên mật khẩu?
+        </button>
+      )}
       <button
         className="link"
         onClick={() => {
@@ -268,7 +284,7 @@ function App() {
     setError('')
     notify('')
     try {
-      await fn()
+      if ((await fn()) === false) return
       await refresh(true)
       await account()
       notify(message)
@@ -282,8 +298,18 @@ function App() {
       wait(false)
     }
   }
-  const link = () => act(() => linkWallet(me.wallet), 'Ví đã xác minh và ghi nhận trên blockchain.')
-  const tx = (name, ...args) => transact(config, me?.wallet, name, ...args)
+  const link = () =>
+    act(
+      () => linkWallet(me.wallet),
+      'Đã liên kết ví. Kiểm tra tình trạng xác minh để tham gia đấu giá.',
+    )
+  const tx = (name, ...args) => {
+    const legacy =
+      config.legacy &&
+      ['refund', 'pay', 'commit', 'reveal', 'finalize'].includes(name) &&
+      args[0] <= config.legacy.offset
+    return transact(legacy ? { ...config, ...config.legacy } : config, me?.wallet, name, ...args)
+  }
   const value = {
     ...market,
     walletKey,
@@ -328,7 +354,7 @@ function App() {
             </button>
           </section>
         ) : page === 'account' ? (
-          <Account />
+          <Account key={me.id + ':' + param} />
         ) : page === 'sell' ? (
           <Sell key={param} />
         ) : page === 'ledger' ? (

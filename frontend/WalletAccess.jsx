@@ -49,7 +49,7 @@ export default function WalletAccess() {
   const message = me.ready
     ? 'Địa chỉ ví đã khớp. Kiểm tra mạng Bidora Hardhat rồi thực hiện lại thao tác.'
     : me.wallet
-      ? 'Hãy bấm Đồng bộ lại ví.'
+      ? 'Hãy hoàn tất xác minh email và danh tính trong mục Xác minh & bảo mật.'
       : 'Kiểm tra địa chỉ, rồi bấm Liên kết MetaMask để ký.'
   const select = () => act(async () => {
     const selected = await chooseWallet()

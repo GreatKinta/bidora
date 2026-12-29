@@ -1,5 +1,15 @@
 import React, { useContext, createContext } from 'react'
-import { BrowserProvider, Contract, parseEther, formatEther, keccak256, AbiCoder, hexlify, toUtf8Bytes, verifyMessage } from 'ethers'
+import {
+  BrowserProvider,
+  Contract,
+  parseEther,
+  formatEther,
+  keccak256,
+  AbiCoder,
+  hexlify,
+  toUtf8Bytes,
+  verifyMessage,
+} from 'ethers'
 import { X, Clock3 } from 'lucide-react'
 import { checkedNonce, conflict } from './nonce.js'
 import { isNonceError } from './wallet-errors.js'
@@ -28,22 +38,42 @@ export const phases = [
   'Quá hạn',
   'Đã bán',
   'Không bán được',
+  'Tạm dừng',
+  'Đã hủy',
+  'Chờ gửi hàng',
+  'Đang giao',
+  'Đã giao',
+  'Đang phân xử',
+  'Chờ trả hàng',
+  'Đang trả hàng',
+  'Đã hoàn tất',
 ]
 export const phase = (l, t) =>
-  l.state === 2
-    ? 5
-    : l.state === 3
-      ? 6
-      : t < l.bidEnd
-        ? 0
-        : t < l.revealEnd
-          ? 1
-          : l.state === 0
-            ? 2
-            : t >= l.payEnd
-              ? 4
-              : 3
-export const deadline = (l, t) => [l.bidEnd, l.revealEnd, l.payEnd, l.payEnd, l.payEnd][phase(l, t)]
+  l.paused
+    ? 7
+    : l.state === 4
+      ? 8
+      : l.stage
+        ? 8 + l.stage
+        : l.state === 2
+          ? 5
+          : l.state === 3
+            ? 6
+            : t < l.bidEnd
+              ? 0
+              : t < l.revealEnd
+                ? 1
+                : l.state === 0
+                  ? 2
+                  : t >= l.payEnd
+                    ? 4
+                    : 3
+export const deadline = (l, t) =>
+  l.paused
+    ? l.paused + 172800
+    : l.stage
+      ? l.due
+      : [l.bidEnd, l.revealEnd, l.payEnd, l.payEnd, l.payEnd][phase(l, t)]
 export function countdown(sec) {
   const left = Math.max(0, sec)
   return [Math.floor(left / 3600), Math.floor(left / 60) % 60, left % 60]
@@ -56,7 +86,13 @@ export function Clock({ l }) {
   return (
     <span className="clock">
       <Clock3 size={15} />
-      {end > now ? countdown(end - now) : 'Đã hết giờ'}
+      {end > now
+        ? countdown(end - now)
+        : l.stage === 7
+          ? 'Đã phân bổ'
+          : l.stage
+            ? 'Chờ xử lý'
+            : 'Đã hết giờ'}
     </span>
   )
 }
@@ -95,7 +131,10 @@ export async function chooseWallet(mm = window.ethereum) {
     })
   }
   const [address] = await mm.request({ method: 'eth_accounts' })
-  if (!address) throw Error('MetaMask chưa chia sẻ tài khoản. Hãy kiểm tra Permissions cho ' + location.host + '.')
+  if (!address)
+    throw Error(
+      'MetaMask chưa chia sẻ tài khoản. Hãy kiểm tra Permissions cho ' + location.host + '.',
+    )
   return address
 }
 export async function wallet(expected, mm = window.ethereum) {
@@ -126,11 +165,11 @@ export async function wallet(expected, mm = window.ethereum) {
     throw Error('Đổi sang ví ' + short(expected) + ' trên MetaMask.')
   return signer
 }
-export async function linkWallet(expected) {
+export async function linkWallet(expected, swap = false, lost = false) {
   const mm = window.ethereum
   const signer = await wallet(expected, mm)
   const address = signer.address
-  const { nonce } = await api('challenge', { wallet: address })
+  const { nonce } = await api('challenge', { wallet: address, swap })
   const checkAccount = async () => {
     const accounts = await mm.request({ method: 'eth_accounts' })
     if (!eq(accounts[0], address))
@@ -157,8 +196,10 @@ export async function linkWallet(expected) {
     // Invalid or unsupported signatures must not be submitted for registration.
   }
   if (!signerMatches)
-    throw Error('Chữ ký không khớp ví ' + short(address) + '. Hãy kiểm tra đúng tài khoản MetaMask.')
-  await api('link', { wallet: address, signature })
+    throw Error(
+      'Chữ ký không khớp ví ' + short(address) + '. Hãy kiểm tra đúng tài khoản MetaMask.',
+    )
+  await api('link', { wallet: address, signature, lost })
 }
 export async function transact(config, expected, method, ...args) {
   const mm = window.ethereum
@@ -177,9 +218,12 @@ export async function transact(config, expected, method, ...args) {
   } catch (err) {
     if (!isNonceError(err)) throw err
     const live = await status().catch(() => null)
-    const hint = live && live.run === config.run && live.latest === live.nonce
-      ? 'Hardhat hiện cần nonce ' + live.nonce + '. Kiểm tra lịch sử trước khi thử lại. Nếu MetaMask đề xuất số khác, xem Custom nonce.'
-      : 'Kiểm tra giao dịch đang chờ và tải lại trang.'
+    const hint =
+      live && live.run === config.run && live.latest === live.nonce
+        ? 'Hardhat hiện cần nonce ' +
+          live.nonce +
+          '. Kiểm tra lịch sử trước khi thử lại. Nếu MetaMask đề xuất số khác, xem Custom nonce.'
+        : 'Kiểm tra giao dịch đang chờ và tải lại trang.'
     throw conflict('Giao dịch bị lệch nonce. ' + hint)
   }
 }
