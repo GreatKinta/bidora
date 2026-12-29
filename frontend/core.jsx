@@ -1,19 +1,7 @@
 import { outcome, hasOrder } from '../shared/orders.js'
 import React, { useContext, createContext } from 'react'
-import {
-  BrowserProvider,
-  Contract,
-  parseEther,
-  formatEther,
-  keccak256,
-  AbiCoder,
-  hexlify,
-  toUtf8Bytes,
-  verifyMessage,
-} from 'ethers'
+import { Contract, keccak256, AbiCoder, hexlify, toUtf8Bytes } from 'ethers'
 import { X, Clock3 } from 'lucide-react'
-import { checkedNonce, conflict } from './nonce.js'
-import { isNonceError } from './wallet-errors.js'
 export const Context = createContext(null)
 export const useApp = () => useContext(Context)
 export const cats = [
@@ -28,7 +16,7 @@ export const cats = [
 ]
 export const short = (s) => (s ? s.slice(0, 6) + '…' + s.slice(-4) : '—')
 export const eq = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase()
-export const eth = (n) => formatEther(n ?? 0).replace(/\.0$/, '')
+export const money = (n) => BigInt(n ?? 0).toLocaleString('vi-VN')
 export const code = (n) => '#' + String(n).padStart(3, '0')
 export const date = (n) => new Date(n * 1000).toLocaleString('vi-VN')
 export const phases = [
@@ -132,169 +120,74 @@ export async function api(path, body) {
   if (!res.ok) throw Error(data.error || 'Không thể truy cập. Vui lòng thử lại.')
   return data
 }
-export async function chooseWallet(mm = window.ethereum) {
-  if (!mm) throw Error('Hãy mở trang trong trình duyệt đã cài MetaMask.')
-  // Refresh account access only on an explicit click. Signing remains a separate action.
-  try {
-    await mm.request({ method: 'wallet_requestPermissions', params: [{ eth_accounts: {} }] })
-  } catch (cause) {
-    throw Object.assign(new Error('Không thể chọn lại ví.', { cause }), {
-      payload: { method: 'wallet_requestPermissions' },
-    })
-  }
-  const [address] = await mm.request({ method: 'eth_accounts' })
-  if (!address)
-    throw Error(
-      'MetaMask chưa chia sẻ tài khoản. Hãy kiểm tra Permissions cho ' + location.host + '.',
-    )
-  return address
-}
-export async function wallet(expected, mm = window.ethereum) {
-  if (!mm) throw Error('Cần cài tiện ích MetaMask trên trình duyệt để ký giao dịch.')
-  await mm.request({ method: 'eth_requestAccounts' })
-  if (parseInt(await mm.request({ method: 'eth_chainId' }), 16) !== 31337) {
-    try {
-      await mm.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: '0x7a69' }] })
-    } catch (e) {
-      if (e.code !== 4902) throw e
-      await mm.request({
-        method: 'wallet_addEthereumChain',
-        params: [
-          {
-            chainId: '0x7a69',
-            chainName: 'Bidora Hardhat',
-            rpcUrls: ['http://127.0.0.1:8545'],
-            nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
-          },
-        ],
-      })
+export function askPin(label) {
+  return new Promise((resolve, reject) => {
+    const d = document.createElement('dialog')
+    d.innerHTML =
+      '<form class="stack"><h2>Xác nhận giao dịch</h2><p></p><label>PIN giao dịch (6 số)<input type="password" name="pin" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="off" autofocus></label><button class="btn primary">Xác nhận</button><button type="button" class="btn light">Hủy</button></form>'
+    d.querySelector('p').textContent = label
+    d.querySelector('button[type=button]').onclick = () => d.close()
+    d.querySelector('form').onsubmit = (e) => {
+      e.preventDefault()
+      resolve(e.target.elements.pin.value)
+      d.close()
     }
-  }
-  const signer = await new BrowserProvider(mm).getSigner()
-  if ((await signer.provider.getNetwork()).chainId !== 31337n)
-    throw Error('Hãy chọn mạng Hardhat 31337.')
-  if (expected && !eq(signer.address, expected))
-    throw Error('Đổi sang ví ' + short(expected) + ' trên MetaMask.')
-  return signer
-}
-export async function linkWallet(expected, swap = false) {
-  const mm = window.ethereum
-  const signer = await wallet(expected, mm)
-  const address = signer.address
-  const { nonce } = await api('challenge', { wallet: address, swap })
-  const checkAccount = async () => {
-    const accounts = await mm.request({ method: 'eth_accounts' })
-    if (!eq(accounts[0], address))
-      throw Error('Ví đã thay đổi. Chọn lại ' + short(address) + ' rồi bấm Liên kết MetaMask.')
-  }
-  await checkAccount()
-  // Use the original provider so its nested error code survives the signing step.
-  let signature
-  try {
-    signature = await mm.request({
-      method: 'personal_sign',
-      params: [hexlify(toUtf8Bytes(nonce)), address.toLowerCase()],
-    })
-  } catch (cause) {
-    throw Object.assign(new Error('Chưa nhận được chữ ký.', { cause }), {
-      payload: { method: 'personal_sign' },
-    })
-  }
-  await checkAccount()
-  let signerMatches = false
-  try {
-    signerMatches = eq(verifyMessage(nonce, signature), address)
-  } catch {
-    // Invalid or unsupported signatures must not be submitted for registration.
-  }
-  if (!signerMatches)
-    throw Error(
-      'Chữ ký không khớp ví ' + short(address) + '. Hãy kiểm tra đúng tài khoản MetaMask.',
-    )
-  await api('link', { wallet: address, signature })
+    d.onclose = () => {
+      d.remove()
+      reject(Error('Đã hủy xác nhận.'))
+    }
+    document.body.append(d)
+    d.showModal()
+  })
 }
 export async function transact(config, expected, method, ...args) {
-  if (config.local) {
-    if (!expected) throw Error('Cần liên kết ví thử nghiệm.')
-    const request = await new Contract(config.address, config.abi)[method].populateTransaction(
-      ...args,
-    )
-    const status = await api('wallet?address=' + expected)
-    const labels = {
-      create: 'Mở phiên',
-      updateBid: 'Cập nhật giá kín · Không cọc thêm',
-      commit: 'Cam kết và đặt cọc',
-      reveal: 'Công khai giá',
-      pay: 'Thanh toán',
-      receiveGoods: 'Giải ngân',
-      withdraw: 'Rút tiền về ví',
-      refund: 'Nhận lại cọc',
-      finalize: 'Chốt phiên',
-    }
-    const label =
-      labels[method] +
-      (method === 'create'
-        ? ' · ' + short(args[2]) + ' · khởi điểm ' + eth(args[3]) + ' ETH'
-        : args.length
-          ? ' · phiên ' + code(args[0])
-          : '')
-    const amount = request.value
-      ? 'Gửi ' + eth(request.value) + ' ETH'
-      : method === 'reveal'
-        ? 'Giá ' + eth(args[1]) + ' ETH'
-        : 'Chỉ trả phí mạng'
-    if (
-      !window.confirm(
-        'Hardhat 31337 · ETH thử nghiệm\n' +
-          label +
-          '\nVí ' +
-          short(expected) +
-          ' · ' +
-          amount +
-          '\nXác nhận giao dịch?',
-      )
-    )
-      throw Error('Đã hủy xác nhận trên ví Hardhat.')
-    const result = await api('local/send', {
-      run: config.run,
-      from: expected,
-      to: config.address,
-      nonce: status.nonce,
-      data: request.data,
-      value: String(request.value ?? 0),
-    })
-    return result.hash
+  if (!config.hasPin) throw Error('Vào Quản lý ví để tạo PIN giao dịch trước.')
+  if (!expected) throw Error('Hãy đăng nhập lại.')
+  const vnd = ['commit', 'pay'].includes(method) ? args.pop().vnd : 0n
+  const request = await new Contract(config.address, config.abi)[method].populateTransaction(
+    ...args,
+  )
+  const status = await api('wallet?address=' + expected)
+  const labels = {
+    create: 'Mở phiên',
+    updateBid: 'Cập nhật giá kín · Không cọc thêm',
+    commit: 'Cam kết và đặt cọc',
+    reveal: 'Công khai giá',
+    pay: 'Thanh toán',
+    receiveGoods: 'Giải ngân',
+    withdraw: 'Rút tiền về ví',
+    refund: 'Nhận lại cọc',
+    finalize: 'Chốt phiên',
   }
-  const mm = window.ethereum
-  const signer = await wallet(expected, mm)
-  const c = new Contract(config.address, config.abi, signer)
-  if ((await signer.provider.getCode(config.address)) === '0x')
-    throw Error('Không tìm thấy hợp đồng. Kiểm tra RPC của mạng 31337 và tải lại trang.')
-  const status = () => api('wallet?address=' + signer.address)
-  const request = await c[method].populateTransaction(...args)
-  const nonce = await checkedNonce(mm, signer.address, config.run, await status(), status)
-  // Always leave signing to the wallet. Never retry a transfer or bid automatically.
-  try {
-    const response = await signer.sendTransaction({ ...request, nonce })
-    const receipt = await response.wait()
-    return receipt.hash
-  } catch (err) {
-    if (!isNonceError(err)) throw err
-    const live = await status().catch(() => null)
-    const hint =
-      live && live.run === config.run && live.latest === live.nonce
-        ? 'Hardhat hiện cần nonce ' +
-          live.nonce +
-          '. Kiểm tra lịch sử trước khi thử lại. Nếu MetaMask đề xuất số khác, xem Custom nonce.'
-        : 'Kiểm tra giao dịch đang chờ và tải lại trang.'
-    throw conflict('Giao dịch bị lệch nonce. ' + hint)
-  }
+  const label =
+    labels[method] +
+    (method === 'create'
+      ? ' · ' + short(args[2]) + ' · khởi điểm ' + money(args[3]) + ' VNĐ'
+      : args.length
+        ? ' · phiên ' + code(args[0])
+        : '')
+  const amount = vnd
+    ? 'Gửi ' + money(vnd) + ' VNĐ'
+    : method === 'reveal'
+      ? 'Giá ' + money(args[1]) + ' VNĐ'
+      : 'Miễn phí giao dịch mạng'
+  const pin = await askPin(label + ' · ' + amount)
+  const result = await api('local/send', {
+    pin,
+    run: config.run,
+    from: expected,
+    to: config.address,
+    nonce: status.nonce,
+    data: request.data,
+    vnd: String(vnd),
+  })
+  return result.hash
 }
 export const digest = (cfg, id, addr, price, salt) =>
   keccak256(
     AbiCoder.defaultAbiCoder().encode(
       ['uint256', 'address', 'uint256', 'address', 'uint256', 'bytes32'],
-      [31337, cfg.address, id, addr, parseEther(price), salt],
+      [31337, cfg.address, id, addr, BigInt(price), salt],
     ),
   )
 export function Modal({ title, close, children }) {
@@ -341,13 +234,4 @@ export function Copy({ value, label }) {
 }
 export function Empty({ children }) {
   return <div className="empty">{children}</div>
-}
-export function EthIcon() {
-  return (
-    <svg viewBox="0 0 18 28" width="15" height="22" fill="currentColor" aria-hidden="true">
-      <path d="M9 0 0 14l9 5 9-5z" />
-      <path opacity=".72" d="M0 16l9 12 9-12-9 5z" />
-      <path opacity=".5" fill="#fff" d="M9 0v19l9-5z" />
-    </svg>
-  )
 }

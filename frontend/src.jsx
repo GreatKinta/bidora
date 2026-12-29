@@ -13,8 +13,8 @@ import {
   Wallet,
   LoaderCircle,
 } from 'lucide-react'
-import { Context, useApp, api, Modal, Empty, linkWallet, transact } from './core'
-import { walletError } from './wallet-errors.js'
+import { Context, useApp, api, Modal, Empty, transact } from './core'
+
 import { Passwords, Verify } from './Security'
 import Market from './Market'
 import { OrderPage } from './Orders'
@@ -220,9 +220,6 @@ function App() {
       user(null)
     }
   }
-  const pref = 'bidora-wallet:' + config?.run + ':' + me?.id
-  const local = sessionStorage.getItem(pref) === 'local'
-  const [walletKey, updateKey] = useState(0)
   async function refresh(force = false) {
     try {
       const m = await api(force ? 'market?refresh=1' : 'market')
@@ -247,19 +244,6 @@ function App() {
     account()
     return () => window.removeEventListener('hashchange', hash)
   }, [])
-  useEffect(() => {
-    if (local || !me) return
-    const onAccount = () => {
-      updateKey((k) => k + 1)
-      account()
-    }
-    window.ethereum?.on?.('accountsChanged', onAccount)
-    window.ethereum?.on?.('chainChanged', onAccount)
-    return () => {
-      window.ethereum?.removeListener?.('accountsChanged', onAccount)
-      window.ethereum?.removeListener?.('chainChanged', onAccount)
-    }
-  }, [local, me?.id])
   useEffect(() => {
     if (!config) return
     refresh()
@@ -295,30 +279,12 @@ function App() {
       await account()
       notify(message)
     } catch (e) {
-      setError(walletError(e))
-      if (e.nonceConflict) {
-        await refresh(true)
-        await account()
-      }
+      setError(e.message || 'Không thể thực hiện giao dịch.')
     } finally {
       wait(false)
     }
   }
-  const changeMode = (mode) => {
-    if ((mode === 'local') === local) return
-    sessionStorage.setItem(pref, mode)
-    setError('')
-    notify('')
-    updateKey((k) => k + 1)
-  }
-  const signingConfig = { ...config, local }
-  const link = () =>
-    act(async () => {
-      if (!local) return linkWallet(me.wallet)
-      if (!confirm('Tạo ví Hardhat thử nghiệm riêng cho tài khoản này và liên kết với Bidora?'))
-        return false
-      await api('local/link', {})
-    }, 'Đã liên kết ví. Kiểm tra tình trạng xác minh để tham gia đấu giá.')
+  const signingConfig = { ...config, hasPin: me?.bank?.hasPin }
   const tx = (name, ...args) => {
     const legacy =
       config.legacy &&
@@ -336,9 +302,6 @@ function App() {
   const value = {
     bidKeys,
     ...market,
-    walletKey,
-    local,
-    changeMode,
     config: signingConfig,
     now,
     me,
@@ -351,7 +314,7 @@ function App() {
     busy,
     likes,
     toggle,
-    link,
+
     tx,
     error,
     setError,
@@ -361,32 +324,6 @@ function App() {
     <Context.Provider value={value}>
       <Header />
       <main className="wrap">
-        {me && config && (
-          <div className="modeBar">
-            <div className="modeSwitch" role="group" aria-label="Chế độ ký giao dịch">
-              <button disabled={busy} aria-pressed={!local} onClick={() => changeMode('metamask')}>
-                MetaMask
-              </button>
-              <button disabled={busy} aria-pressed={local} onClick={() => changeMode('local')}>
-                Hardhat tích hợp
-              </button>
-            </div>
-            <span>
-              {local
-                ? me.localAvailable
-                  ? me.wallet
-                    ? 'Ký bằng ví thử nghiệm · Hardhat 31337'
-                    : 'Tạo ví thử nghiệm để nhận 10 ETH'
-                  : 'Ví ngoài · Ký bằng MetaMask hoặc đổi địa chỉ trong Quản lý ví'
-                : 'Ký bằng MetaMask · Địa chỉ liên kết giữ nguyên'}
-            </span>
-            {local && !me.localAvailable && !me.admin && (
-              <button className="link" onClick={() => go('account/wallet')}>
-                Quản lý ví
-              </button>
-            )}
-          </div>
-        )}
         {down && (
           <div className="notice">
             Mất kết nối tới máy chủ.{' '}
@@ -423,7 +360,7 @@ function App() {
         <div className="wrap between">
           <strong>Bidora</strong>
           <span className="row">
-            <ShieldCheck size={16} /> Hardhat Local · 31337 · ETH thử nghiệm
+            <ShieldCheck size={16} /> VNĐ mô phỏng · Hardhat 31337
             {config?.persistent && ' · Lưu trên Docker'}
           </span>
         </div>
@@ -433,8 +370,7 @@ function App() {
         <div role="status" className={'toast ' + (error ? 'fault' : '')}>
           {busy ? (
             <>
-              <LoaderCircle className="animate-spin" size={18} />{' '}
-              {local ? 'Đang xử lý trên Hardhat…' : 'Đang xử lý, kiểm tra MetaMask nếu cần ký…'}
+              <LoaderCircle className="animate-spin" size={18} /> {'Đang xử lý giao dịch…'}
             </>
           ) : (
             error || note

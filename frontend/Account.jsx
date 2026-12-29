@@ -1,7 +1,7 @@
 import { productImageLimit, imageTooLarge } from '../shared/product-image.js'
 import React, { useState, useRef } from 'react'
 import { Wallet, Plus, Clock3, ArrowRight } from 'lucide-react'
-import { api, useApp, cats, eq, short, code, eth, Empty, Copy } from './core'
+import { api, useApp, cats, eq, short, code, money, Empty, Copy } from './core'
 import WalletManager from './WalletManager'
 import WalletAccess from './WalletAccess'
 import { Card } from './Market'
@@ -33,7 +33,8 @@ function Row({ row }) {
         <h3>{row.title}</h3>
         <p>{row.description}</p>
         <div>
-          {row.floor} ETH · Cọc {row.deposit} ETH · {row.minutes.replaceAll(',', ' / ')} phút
+          {money(row.floor)} VNĐ · Cọc {money(row.deposit)} VNĐ ·{' '}
+          {row.minutes.replaceAll(',', ' / ')} phút
         </div>
         <div>
           {row.seller.name} · <Copy value={row.seller.wallet} />
@@ -95,10 +96,10 @@ function Row({ row }) {
   )
 }
 export function Account() {
-  const { me, local, link, go, act, tx, lots, events, busy, block, penalties, fees } = useApp()
+  const { me, go, act, tx, lots, events, busy, block, penalties, fees } = useApp()
   const { config, param, now } = useApp()
   const [tab, set] = useState(
-    param === 'wallet' && !me.admin
+    param === 'wallet'
       ? 'Quản lý ví'
       : param === 'security'
         ? 'Xác minh & bảo mật'
@@ -129,6 +130,7 @@ export function Account() {
   const tabs = me.admin
     ? [
         'Duyệt sản phẩm',
+        'Quản lý ví',
         'Duyệt KYC',
         'Hồ sơ',
         'Người dùng',
@@ -162,15 +164,11 @@ export function Account() {
           <h3>{me.name}</h3>
           <p>{me.email}</p>
         </div>
-        {me.wallet ? (
+        {me.wallet && (
           <span className="row">
             <Wallet size={17} /> <small>Ví đang sử dụng</small>
             <Copy value={me.wallet} />
           </span>
-        ) : (
-          <button className="btn dark" disabled={busy} onClick={link}>
-            {local ? 'Tạo ví Hardhat' : 'Liên kết MetaMask'}
-          </button>
         )}
         {!me.admin && me.balance !== '0' && (
           <button
@@ -178,7 +176,7 @@ export function Account() {
             disabled={busy}
             onClick={() => act(() => tx('withdraw'), 'Đã rút về ví')}
           >
-            {'Rút ' + eth(me.balance) + ' ETH'}
+            {'Rút ' + money(me.balance) + ' VNĐ'}
           </button>
         )}
       </div>
@@ -207,7 +205,7 @@ export function Account() {
             )
           }
         >
-          Rút {eth(me.legacyBalance)} ETH từ hợp đồng cũ
+          Rút {money(me.legacyBalance)} VNĐ từ hợp đồng cũ
         </button>
       )}
       {me.admin && (
@@ -223,11 +221,11 @@ export function Account() {
               ['Đã bán', stats.sales],
               ['Hoàn toàn bộ', stats.full],
               ['Hoàn một phần', stats.partial],
-              ['Giá trị bán sau hoàn', eth(stats.volume) + ' ETH'],
-              ['Đã hoàn cho khách', eth(stats.refunds) + ' ETH'],
-              ['Đang giữ hộ', eth(stats.held) + ' ETH'],
-              ['Doanh thu phí sàn', eth(fees) + ' ETH'],
-              ['Tổng tiền phạt', eth(penalties) + ' ETH'],
+              ['Giá trị bán sau hoàn', money(stats.volume) + ' VNĐ'],
+              ['Đã hoàn cho khách', money(stats.refunds) + ' VNĐ'],
+              ['Đang giữ hộ', money(stats.held) + ' VNĐ'],
+              ['Doanh thu phí sàn', money(fees) + ' VNĐ'],
+              ['Tổng tiền phạt', money(penalties) + ' VNĐ'],
             ].map(([label, n]) => (
               <div key={label}>
                 <small>{label}</small>
@@ -280,7 +278,7 @@ export function Account() {
           </button>
         ))}
       </div>
-      {tab === 'Quản lý ví' && !me.admin ? (
+      {tab === 'Quản lý ví' ? (
         <WalletManager verify={() => openTab('Xác minh & bảo mật')} />
       ) : tab === 'Đơn hàng' ? (
         <Inbox />
@@ -340,7 +338,7 @@ export function Account() {
   )
 }
 export function Sell() {
-  const { me, link, param, act, go, busy } = useApp()
+  const { me, param, act, go, busy } = useApp()
   const row = me.rows.find((x) => x.id === param)
   const reader = useRef(null)
   const [reading, read] = useState(false)
@@ -353,7 +351,7 @@ export function Sell() {
         <h2>Xác minh người bán</h2>
         <p>Tiền bán sản phẩm sẽ được ghi nhận cho ví này.</p>
         <button className="btn primary" onClick={() => go('account/security')}>
-          Mở xác minh và liên kết ví
+          Xác minh danh tính
         </button>
       </section>
     )
@@ -438,12 +436,12 @@ export function Sell() {
       <div className="row">
         {['floor', 'deposit'].map((key, i) => (
           <label key={key}>
-            {i ? 'Tiền cọc' : 'Giá khởi điểm'} (ETH)
+            {i ? 'Tiền cọc' : 'Giá khởi điểm'} (VNĐ)
             <input
               name={key}
-              inputMode="decimal"
+              inputMode="numeric"
               required
-              defaultValue={row?.[key] ?? (i ? '0.2' : '1')}
+              defaultValue={row?.[key] ?? (i ? '2000000' : '10000000')}
             />
           </label>
         ))}

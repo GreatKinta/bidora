@@ -1,6 +1,6 @@
 name: bidora
 x-base: &base
-  image: ${BIDORA_IMAGE:-bidora-local:2}
+  image: ${BIDORA_IMAGE:-bidora-local:3}
   init: true
   restart: unless-stopped
   logging:
@@ -17,9 +17,8 @@ services:
     build: .
     environment:
       BIDORA_CHAIN_DIR: /chain
-    volumes: ["bidora-chain:/chain"]
+    volumes: ["vnd-chain:/chain"]
     command: ["node_modules/.bin/hardhat", "node", "--hostname", "0.0.0.0"]
-    ports: ["127.0.0.1:${CHAIN_PORT:-8545}:8545"]
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8545',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:1,jsonrpc:'2.0',method:'eth_chainId',params:[]})}).then(r=>r.json()).then(r=>process.exit(r.result==='0x7a69'?0:1))"]
       interval: 8s
@@ -45,7 +44,7 @@ services:
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_FROM: ${SMTP_FROM:-}
       BIDORA_PERSIST: "1"
-    volumes: ["bidora-data:/data"]
+    volumes: ["vnd-data:/data"]
     ports: ["127.0.0.1:${APP_PORT:-3080}:3080"]
     command: ["sh","-ec","touch /data/bidora.db; node_modules/.bin/prisma db push --skip-generate; exec node backend/server.js"]
     healthcheck:
@@ -54,5 +53,5 @@ services:
       timeout: 5s
       retries: 5
 volumes:
-  bidora-data:
-  bidora-chain:
+  vnd-data:
+  vnd-chain:

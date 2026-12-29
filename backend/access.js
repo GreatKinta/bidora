@@ -139,7 +139,7 @@ export function access({ db, key, fail, auth, admin, app, session, getMarket }) 
   app.post('/api/identity', auth, async (req, res) => {
     const u = req.user
     if (u.admin || !u.emailOk || !u.wallet || u.kyc === 'PENDING' || (u.kyc === 'OK' && !u.recheck))
-      fail('Cần xác minh email, liên kết ví và có yêu cầu KYC hợp lệ.')
+      fail('Cần xác minh email và có yêu cầu KYC hợp lệ.')
     const payload = z
       .object({
         number: z

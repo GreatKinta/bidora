@@ -2,7 +2,7 @@ import { validProductImage, productImageLimit, imageTooLarge } from '../shared/p
 import { timePreview } from '../shared/orders.js'
 import { renewSamples } from './chain.js'
 import { demo } from './demo-key.js'
-import { walletSwitch } from './wallet-switch.js'
+import { bankInfo, bankRoutes } from './bank.js'
 import { localAddress, localWallet } from './local-wallet.js'
 import { access } from './access.js'
 import { operations } from './operations.js'
@@ -14,10 +14,12 @@ import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 import { randomBytes, randomUUID } from 'node:crypto'
 import fs from 'node:fs'
-import { verifyMessage, getAddress, parseEther, id } from 'ethers'
+import { getAddress, id } from 'ethers'
 import { z } from 'zod'
 import {
   dir,
+  ledger,
+  fund,
   config,
   chain,
   run,
@@ -60,7 +62,7 @@ app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff')
   res.setHeader(
     'Content-Security-Policy',
-    "default-src 'self'; img-src 'self' data:; connect-src 'self' http://127.0.0.1:8545 http://localhost:8545; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'",
+    "default-src 'self'; img-src 'self' data:; connect-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'",
   )
   if (
     req.method === 'POST' &&
@@ -115,7 +117,7 @@ const login = z.object({
   email: z.string().trim().toLowerCase().email().max(160),
   password: z.string().min(8).max(72),
 })
-const price = z.string().regex(/^\d{1,9}(\.\d{1,18})?$/)
+const price = z.string().regex(/^(0|[1-9]\d{0,14})$/)
 const form = z.object({
   title: z.string().trim().min(3).max(100),
   category: z.string().min(1).max(40),
@@ -147,8 +149,8 @@ function session(res, u) {
 }
 const ctx = { db, app, key, fail, auth, admin, session, getMarket }
 const sync = worker(ctx)
-const switchWallet = walletSwitch(ctx, sync)
-localWallet({ ...ctx, switchWallet })
+localWallet(ctx)
+bankRoutes(ctx)
 const issue = access(ctx)
 operations({ ...ctx, sync })
 app.get('/api/config', (_, res) => res.json(config))
@@ -190,19 +192,24 @@ app.post('/api/:mode', async (req, res, next) => {
     u = await db.user.create({ data: { name, email, password: await bcrypt.hash(password, 10) } })
   } else if (!u || u.blocked || !(await bcrypt.compare(password, u.password)))
     fail('Email hoặc mật khẩu không đúng, hoặc tài khoản đã bị khóa.')
+  if (!u.wallet) {
+    const wallet = demo(u).address.toLowerCase()
+    await fund(wallet)
+    u = await db.user.update({ where: { id: u.id }, data: { wallet } })
+  }
   if (mode === 'register')
     await issue(u, 'verify').catch(() => console.warn('Use resend verification'))
   session(res, u)
   res.json({ success: true })
 })
-// Keep the ETH actually owned by the wallet separate from the contract payout.
+// Available VND excludes funds that must first be claimed from escrow.
 async function walletInfo(address) {
   if (!address) return null
   const [balance, nonce] = await Promise.all([
-    rpc.getBalance(address),
+    ledger.available(address),
     rpc.getTransactionCount(address, 'pending'),
   ])
-  return { wei: String(balance), nonce }
+  return { vnd: String(balance), nonce }
 }
 app.get('/api/wallet', auth, async (req, res) => {
   const address = getAddress(req.query.address).toLowerCase()
@@ -240,6 +247,7 @@ app.get(
     const people = u.admin ? await db.user.findMany({ select: userFields }) : []
     res.set('Cache-Control', 'no-store').json({
       ...u,
+      bank: await bankInfo(db, u),
       walletInfo: await walletInfo(u.wallet),
       localAvailable: localAddress(u),
       demoWallet: !!u.wallet && u.wallet === demo(u).address.toLowerCase(),
@@ -285,48 +293,6 @@ app.get(
     })
   },
 )
-app.post('/api/challenge', auth, async (req, res) => {
-  const wallet = getAddress(req.body.wallet)
-  const swap = req.body.swap && req.user.wallet && req.user.emailOk
-  if (req.user.admin || (req.user.wallet && getAddress(req.user.wallet) !== wallet && !swap))
-    fail('Tài khoản đã có ví khác.')
-  const nonce = [
-    'Bidora • ' + req.headers.host,
-    (swap ? 'Đổi ví ngay cho tài khoản #' : 'Liên kết ví với tài khoản #') + req.user.id,
-    wallet,
-    'Hardhat 31337',
-    randomUUID(),
-  ].join('\n')
-  await db.user.update({
-    where: { id: req.user.id },
-    data: { nonce, expires: new Date(Date.now() + 300000) },
-  })
-  res.json({ nonce })
-})
-app.post('/api/link', auth, async (req, res) => {
-  const u = await db.user.findUnique({ where: { id: req.user.id } })
-  const wallet = getAddress(req.body.wallet).toLowerCase()
-  const swap = u.nonce?.includes('Đổi ví ngay cho tài khoản #') && !!u.wallet && u.wallet !== wallet
-  const former = await db.oldWallet.findUnique({ where: { address: wallet } })
-  if (
-    u.admin ||
-    (former && (!swap || former.userId !== u.id)) ||
-    [config.admin, config.treasury, config.service].includes(wallet) ||
-    (u.wallet && u.wallet !== wallet && !swap)
-  )
-    fail('Ví được dành cho vai trò khác.')
-  if (u.nonce?.includes('Đổi ví ngay cho tài khoản #') && !swap)
-    fail('Chọn ví mới khác với ví đã liên kết.')
-  if (
-    !u.nonce ||
-    u.expires < new Date() ||
-    u.nonce.split('\n')[2] !== getAddress(wallet) ||
-    verifyMessage(u.nonce, req.body.signature).toLowerCase() !== wallet
-  )
-    fail('Chữ ký không hợp lệ hoặc đã hết hạn.')
-  await switchWallet(u, wallet, u.nonce)
-  res.json({ success: true, wallet })
-})
 app.post('/api/listings', auth, async (req, res) => {
   const u = req.user
   if (u.recheck || u.sellUntil > (await getMarket()).clock) fail('Quyền bán đang bị hạn chế.')
@@ -365,7 +331,7 @@ app.post('/api/listings', auth, async (req, res) => {
     }
   }
   const parsed = form.parse(req.body)
-  if (parseEther(parsed.deposit) <= 0n || parseEther(parsed.floor) <= parseEther(parsed.deposit))
+  if (BigInt(parsed.deposit) <= 0n || BigInt(parsed.floor) <= BigInt(parsed.deposit))
     fail('Cọc phải lớn hơn 0 và thấp hơn giá khởi điểm.')
   const result = await db.listing.create({
     data: { ...data, ...parsed, minutes: parsed.minutes.join(',') },

@@ -1,7 +1,9 @@
+import { checkPin } from './bank.js'
 import { id, getAddress } from 'ethers'
 import { z } from 'zod'
 import {
   addresses,
+  ledger,
   chain,
   legacy,
   offset,
@@ -19,6 +21,7 @@ export function localAddress(u) {
 }
 const request = z
   .object({
+    pin: z.string(),
     run: z.string(),
     from: z.string(),
     to: z.string(),
@@ -26,34 +29,15 @@ const request = z
       .string()
       .max(4096)
       .regex(/^0x[0-9a-f]+$/),
-    value: z.string().regex(/^\d{1,40}$/),
+    vnd: z.string().regex(/^\d{1,40}$/),
     nonce: z.number().int().nonnegative(),
   })
   .strict()
-export function localWallet({ app, auth, fail, db, switchWallet }) {
+export function localWallet({ app, auth, fail, db }) {
   async function guard() {
     if ((await networkRun()) !== run || Number(await rpc.send('eth_chainId', [])) !== 31337)
       fail('Mạng Hardhat đã thay đổi. Tải lại trang.')
   }
-  app.post('/api/local/link', auth, async (req, res) => {
-    await guard()
-    const u = req.user
-    if (!u.emailOk || u.admin) fail('Cần xác minh email và dùng tài khoản người dùng.', 403)
-    const personal = demo(u).address.toLowerCase()
-    const wallet = req.body.address ? getAddress(req.body.address).toLowerCase() : personal
-    const swap = !!u.wallet
-    if (swap && (req.body.swap !== true || wallet === u.wallet))
-      fail('Địa chỉ này đang được sử dụng.')
-    if (
-      wallet !== personal &&
-      (!swap ||
-        !localAddress({ ...u, wallet }) ||
-        !(await db.oldWallet.findFirst({ where: { address: wallet, userId: u.id } })))
-    )
-      fail('Ví tích hợp này không thuộc tài khoản.', 403)
-    await switchWallet(u, wallet)
-    res.json({ wallet, swap })
-  })
   app.get('/api/local/offer/:lot', auth, async (req, res) => {
     const n = z.coerce.number().positive().int().parse(req.params.lot)
     if (!req.user.wallet) fail('Chưa liên kết ví.')
@@ -68,7 +52,7 @@ export function localWallet({ app, auth, fail, db, switchWallet }) {
     const c = old ? legacy : chain
     if (t.run !== run || t.to.toLowerCase() !== c.target.toLowerCase())
       fail('Sai hợp đồng hoặc mạng.', 403)
-    const parsed = c.interface.parseTransaction({ data: t.data, value: t.value })
+    const parsed = c.interface.parseTransaction({ data: t.data })
     if (
       !parsed ||
       ![
@@ -87,7 +71,7 @@ export function localWallet({ app, auth, fail, db, switchWallet }) {
     const { name, args } = parsed
     if (c.interface.encodeFunctionData(name, args) !== t.data)
       fail('Dữ liệu giao dịch không hợp lệ.')
-    if (!['commit', 'pay'].includes(name) && BigInt(t.value) !== 0n) fail('Sai số tiền.')
+    if (!['commit', 'pay'].includes(name) && BigInt(t.vnd) !== 0n) fail('Sai số tiền.')
     const withdrawal = name === 'withdraw'
     const treasury = u.admin && from === config.treasury && withdrawal
     const former =
@@ -97,7 +81,7 @@ export function localWallet({ app, auth, fail, db, switchWallet }) {
       from === config.service ||
       !localAddress({ ...u, wallet: from })
     )
-      fail('Không thể ký cho địa chỉ này. Kiểm tra chế độ ví.', 403)
+      fail('Không thể ký cho địa chỉ này. Kiểm tra tài khoản.', 403)
     if (name === 'create') {
       if (!u.admin || old || from !== config.admin) fail('Chỉ Admin được mở phiên V2.', 403)
       const rows = await db.listing.findMany({
@@ -114,6 +98,14 @@ export function localWallet({ app, auth, fail, db, switchWallet }) {
         fail('Cần hoàn tất KYC.', 403)
     }
     await guard()
+    await checkPin(db, u, t.pin, fail)
+    if (name === 'commit' || name === 'pay') {
+      const lot = await c.lot(args[0])
+      const amount = name === 'commit' ? lot.deposit : lot.best - lot.deposit
+      if (amount !== BigInt(t.vnd)) fail('Số tiền không khớp phiên.')
+      if ((await ledger.available(from)) < amount)
+        fail('Số dư VNĐ không đủ. Vào Quản lý ví để nạp tiền.')
+    }
     const nonce = await rpc.getTransactionCount(from, 'pending')
     if (nonce !== t.nonce || nonce !== (await rpc.getTransactionCount(from, 'latest')))
       fail('Ví có giao dịch khác. Kiểm tra lịch sử và tải lại.')
@@ -121,7 +113,7 @@ export function localWallet({ app, auth, fail, db, switchWallet }) {
     const tx = await signer.sendTransaction({
       to: c.target,
       data: t.data,
-      value: BigInt(t.value),
+      value: 0n,
       nonce,
       chainId: 31337,
     })

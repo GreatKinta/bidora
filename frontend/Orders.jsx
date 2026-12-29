@@ -2,9 +2,9 @@ import Advance from './Advance'
 import Receipt from './Receipt'
 import WalletAccess from './WalletAccess'
 import { hasOrder } from '../shared/orders'
-import { parseEther } from 'ethers'
+
 import React, { useState, useEffect } from 'react'
-import { api, useApp, eq, eth, date, code, Phase, Clock, Empty, Copy } from './core'
+import { api, useApp, eq, money, date, code, Phase, Clock, Empty, Copy } from './core'
 import { fileData } from './Security'
 import { Truck, Star, ShieldCheck, ArrowRight } from 'lucide-react'
 
@@ -34,7 +34,7 @@ const labels = {
   compensated: 'Ghi nhận đã bồi thường',
   dismiss: 'Bác tố cáo',
 }
-const asEth = (v) => eth(BigInt(v || 0))
+const asMoney = (v) => money(BigInt(v || 0))
 function useData(path, tick) {
   const [data, set] = useState(null)
   useEffect(() => {
@@ -94,11 +94,11 @@ export function OrderPage() {
             </div>
             <div className="between">
               <span>Giá trúng</span>
-              <b>{eth(l.best)} ETH</b>
+              <b>{money(l.best)} VNĐ</b>
             </div>
             <div className="between">
               <span>Đã cọc</span>
-              <b>{l.deposit} ETH</b>
+              <b>{money(l.deposit)} VNĐ</b>
             </div>
             <button className="btn light" onClick={() => go('lot/' + l.lot)}>
               Xem kết quả đấu giá
@@ -147,7 +147,7 @@ export function OrderPage() {
                   disabled={busy}
                   onClick={() => act(() => tx('withdraw'), 'Đã rút tiền về ví')}
                 >
-                  Rút {eth(me.balance)} ETH về ví
+                  Rút {money(me.balance)} VNĐ về ví
                 </button>
               )}
             </>
@@ -253,7 +253,7 @@ export function Purchase({ l }) {
             kind: 'address',
             note: [form.name.trim(), form.phone, form.address.trim()].join(' · '),
           })
-          await tx('pay', l.lot, proof, { value: due - parseEther(l.deposit) })
+          await tx('pay', l.lot, proof, { vnd: due - BigInt(l.deposit) })
         }, 'Đã thanh toán vào hợp đồng')
       }}
     >
@@ -275,7 +275,7 @@ export function Purchase({ l }) {
         đơn.
       </p>
       <button className="btn primary" disabled={busy}>
-        Thanh toán {eth(due - parseEther(l.deposit))} ETH
+        Thanh toán {money(due - BigInt(l.deposit))} VNĐ
       </button>
     </form>
   )
@@ -404,8 +404,8 @@ export function Order({ l }) {
       )}
       {s === 7 && (
         <div className={BigInt(l.refund) ? 'notice' : 'success'}>
-          Hoàn {asEth(l.refund)} ETH · Phí {eth(net / 50n)} ETH · Người bán {eth(net - net / 50n)}{' '}
-          ETH
+          Hoàn {asMoney(l.refund)} VNĐ · Phí {money(net / 50n)} VNĐ · Người bán{' '}
+          {money(net - net / 50n)} VNĐ
         </div>
       )}
       {s === 3 && buyer && !expired && (
@@ -477,13 +477,13 @@ export function Order({ l }) {
           )}
           {action === 'decide' && (
             <label>
-              Số ETH hoàn · 0 để bác, {asEth(l.best)} để hoàn đủ
+              Số VNĐ hoàn · 0 để bác, {asMoney(l.best)} để hoàn đủ
               <input
                 name="amount"
                 required
-                defaultValue={l.fake ? asEth(l.best) : ''}
+                defaultValue={l.fake ? l.best : ''}
                 readOnly={l.fake}
-                inputMode="decimal"
+                inputMode="numeric"
               />
             </label>
           )}

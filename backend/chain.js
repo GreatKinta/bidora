@@ -17,7 +17,7 @@ export const rpc = new JsonRpcProvider(process.env.RPC || 'http://127.0.0.1:8545
   cacheTimeout: -1,
   staticNetwork: true,
 })
-export const artifact = JSON.parse(fs.readFileSync('.local/contract.json'))
+export const artifact = JSON.parse(fs.readFileSync('.local/contractVND.json'))
 export const addresses = await rpc.send('eth_accounts', [])
 const [admin, service, treasury, seller] = addresses
 const meta = await rpc.send('hardhat_metadata', [])
@@ -30,19 +30,10 @@ export const networkRun = async () =>
 export const run = await networkRun()
 const adminSigner = await rpc.getSigner(0)
 const serviceSigner = await rpc.getSigner(1)
-const previous = dir + '/network.json'
-const v1 = fs.existsSync(previous) ? JSON.parse(fs.readFileSync(previous)) : null
-if (v1?.persistent && (!persistent || v1.run !== run))
-  throw Error('Restore matching Bidora V1 volumes')
-export const legacy =
-  v1?.run === run
-    ? new Contract(
-        v1.address,
-        JSON.parse(fs.readFileSync('.local/contractV1.json')).abi,
-        adminSigner,
-      )
-    : null
-const state = dir + '/network-v2.json'
+if (fs.existsSync(dir + '/network-v2.json') || fs.existsSync(dir + '/network.json'))
+  throw Error('Use separate VND volumes')
+export const legacy = null
+const state = dir + '/network-vnd.json'
 const old = fs.existsSync(state) ? JSON.parse(fs.readFileSync(state)) : null
 async function load() {
   if (old?.persistent && (old.run !== run || !persistent))
@@ -64,21 +55,20 @@ async function load() {
   return contract.connect(adminSigner)
 }
 export const chain = await load()
+export const ledger = new Contract(
+  await chain.ledger(),
+  JSON.parse(fs.readFileSync('.local/bank.json')).abi,
+  adminSigner,
+)
 // Refuse a stale node instead of offering transactions its runtime cannot process.
 await chain.revisions(0)
-export const offset = legacy ? Number(await legacy.count()) : 0
-if (offset && (await chain.count()) === 0n)
-  await (await chain.connect(serviceSigner).startAfter(offset)).wait()
+export const offset = 0
 export const config = {
+  currency: 'VND',
+  bank: ledger.target,
   demoMail: process.env.MAIL_MODE !== 'smtp',
   mailPort: process.env.MAIL_PORT || 8025,
-  legacy: legacy
-    ? {
-        address: legacy.target,
-        abi: legacy.interface.fragments.map((f) => JSON.parse(f.format('json'))),
-        offset,
-      }
-    : null,
+  legacy: null,
   address: chain.target,
   run,
   persistent,
@@ -124,8 +114,8 @@ export function creation(row) {
     id(product),
     id(row.id),
     row.seller.wallet,
-    parseEther(floor).toString(),
-    parseEther(deposit).toString(),
+    BigInt(floor).toString(),
+    BigInt(deposit).toString(),
     minutes.split(',').map((n) => Number(n) * 60),
     keccak256(
       Buffer.from(
@@ -149,8 +139,8 @@ const samples = [
     1,
     'Leica M6 Classic',
     'Máy ảnh',
-    '2.4',
-    '0.2',
+    '24000000',
+    '2000000',
     1542,
     'Máy ảnh phim 35 mm màu đen, ngàm M. Thân máy kèm ống kính, bề mặt da sần.',
   ],
@@ -158,8 +148,8 @@ const samples = [
     8,
     'MacBook Pro 14″',
     'Công nghệ',
-    '1',
-    '0.2',
+    '10000000',
+    '2000000',
     540,
     'Vỏ nhôm bạc, màn hình Retina, RAM 16 GB, SSD 512 GB. Kèm bộ sạc.',
   ],
@@ -167,8 +157,8 @@ const samples = [
     25,
     'Tai nghe Sony WH-1000XM4',
     'Âm thanh',
-    '0.12',
-    '0.02',
+    '1200000',
+    '200000',
     182,
     'Tai nghe không dây màu đen, chống ồn chủ động. Kèm hộp đựng và cáp sạc.',
   ],
@@ -176,8 +166,8 @@ const samples = [
     4,
     'IWC Schaffhausen',
     'Đồng hồ',
-    '1.8',
-    '0.2',
+    '18000000',
+    '2000000',
     902,
     'Đồng hồ chronograph mặt trắng, vỏ thép không gỉ, dây da nâu.',
   ],
@@ -185,8 +175,8 @@ const samples = [
     28,
     'Nike Air Max 90 Red',
     'Thời trang',
-    '0.09',
-    '0.01',
+    '900000',
+    '100000',
     384,
     'Giày thể thao tông đỏ, đế trắng. Kích cỡ EU 42.',
   ],
@@ -194,8 +184,8 @@ const samples = [
     22,
     'Vespa cổ điển',
     'Xe máy',
-    '1.15',
-    '0.15',
+    '11500000',
+    '1500000',
     1245,
     'Xe tay ga kiểu dáng cổ điển, sơn màu xanh dương.',
   ],
@@ -203,8 +193,8 @@ const samples = [
     20,
     'iPhone Pro 256 GB',
     'Công nghệ',
-    '0.48',
-    '0.08',
+    '4800000',
+    '800000',
     700,
     'Điện thoại dung lượng 256 GB với cụm ba camera.',
   ],
@@ -212,8 +202,8 @@ const samples = [
     0,
     'Leica 35 mm Vintage',
     'Máy ảnh',
-    '0.85',
-    '0.1',
+    '8500000',
+    '1000000',
     1860,
     'Thân máy kim loại bạc, ống kính 50 mm và nắp bảo vệ.',
   ],
@@ -221,8 +211,8 @@ const samples = [
     26,
     'Đồng hồ thông minh',
     'Đồng hồ',
-    '0.08',
-    '0.01',
+    '800000',
+    '100000',
     2850,
     'Mặt tròn, dây đeo trắng, kèm đế sạc.',
   ],
@@ -259,8 +249,10 @@ export async function bootstrap(db, password) {
     where: { id: demo.id, kyc: 'NONE' },
     data: { emailOk: true, kyc: 'OK' },
   })
-  for (const u of await db.user.findMany({ where: { admin: false, wallet: { not: null } } }))
+  for (const u of await db.user.findMany({ where: { admin: false, wallet: { not: null } } })) {
+    await fund(u.wallet)
     await register(u)
+  }
   const creations = await chain.queryFilter(chain.filters.Created())
   for (const [i, title, category, floor, deposit, mins, description] of samples) {
     const key = 'sample-v2-' + run + '-' + i
@@ -366,7 +358,15 @@ async function fact(e) {
       stamp: block.timestamp,
       signer: tx.from,
       gas: String(receipt.fee),
-      value: String(tx.value),
+      value: String(
+        BigInt(
+          receipt.logs.find(
+            (log) =>
+              log.address.toLowerCase() === ledger.target.toLowerCase() &&
+              log.topics[0] === id('Debited(address,uint256)'),
+          )?.data ?? 0,
+        ),
+      ),
       method: (e.address.toLowerCase() === chain.target.toLowerCase()
         ? chain
         : legacy

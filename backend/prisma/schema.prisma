@@ -10,6 +10,9 @@ model User {
   email String @unique
   name String
   password String
+  pinHash String?
+  pinFails Int @default(0)
+  pinUntil DateTime?
   admin Boolean @default(false)
   blocked Boolean @default(false)
   wallet String? @unique

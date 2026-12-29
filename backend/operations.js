@@ -1,6 +1,6 @@
 import { sold, hasOrder } from '../shared/orders.js'
 import { z } from 'zod'
-import { ZeroHash, id, parseEther } from 'ethers'
+import { ZeroHash, id } from 'ethers'
 import { photo } from './access.js'
 import { chain, legacy, send, ticket, run } from './chain.js'
 // Closed case files belong to the verified account even after an approved wallet rotation.
@@ -177,7 +177,7 @@ export function operations({ db, app, fail, auth, getMarket, sync }) {
         image: photo.optional().transform((v) => v || ''),
         amount: z
           .string()
-          .regex(/^\d{1,9}(\.\d{1,18})?$/)
+          .regex(/^(0|[1-9]\d{0,14})$/)
           .optional(),
         stars: z.number().int().min(1).max(5).optional(),
         hide: z.boolean().optional(),
@@ -261,12 +261,12 @@ export function operations({ db, app, fail, auth, getMarket, sync }) {
       if (
         kind === 'decide' &&
         (amount === undefined ||
-          parseEther(amount) > BigInt(l.best) ||
-          (l.fake && parseEther(amount) !== BigInt(l.best)))
+          BigInt(amount) > BigInt(l.best) ||
+          (l.fake && BigInt(amount) !== BigInt(l.best)))
       )
         fail('Kiểm tra số tiền hoàn. Hàng giả cần hoàn đủ.')
-      if (kind === 'decide' && l.previous !== 3 && parseEther(amount) > 0n) {
-        if (parseEther(amount) !== BigInt(l.best))
+      if (kind === 'decide' && l.previous !== 3 && BigInt(amount) > 0n) {
+        if (BigInt(amount) !== BigInt(l.best))
           fail('Chỉ có thể hoàn một phần sau khi giao thành công.')
         if (l.previous === 2 && !image) fail('Cần chứng từ chặn giao và thu hồi kiện hàng.')
       }
@@ -277,7 +277,7 @@ export function operations({ db, app, fail, auth, getMarket, sync }) {
       else if (act >= 11 && act <= 14) {
         if (kind === 'fake' && l.state <= 1) await send('moderate', n, 11, trace)
         receipt = await send('moderate', n, act, trace)
-      } else receipt = await send('shipping', n, act, amount ? parseEther(amount) : 0, trace)
+      } else receipt = await send('shipping', n, act, amount ? BigInt(amount) : 0, trace)
       await db.record.update({ where: { id: record.id }, data: { tx: receipt.hash } })
       await sync()
       return res.json({ hash: receipt.hash })

@@ -126,7 +126,8 @@ contract Bidora {
         Lot storage l=lots[id];
         require(verified[msg.sender] && msg.sender!=l.seller && buyLock[msg.sender]<=block.timestamp,"ineligible");
         require(l.state==State.Live && paused[id]==0,"inactive");
-        require(block.timestamp<l.bidEnd && msg.value==l.deposit,"time or deposit");
+        require(block.timestamp<l.bidEnd,"time or deposit");
+        _take(l.deposit,true);
         require(digest!=0 && offers[id][msg.sender].order==0,"duplicate");
         ticket(id,msg.sender,digest,proof);
         offers[id][msg.sender]=Offer(digest,++l.bids + revisions[id],false,false);
@@ -185,7 +186,7 @@ contract Bidora {
         Lot storage l=lots[id];
         if(l.state==State.Live) finalize(id);
         require(paused[id]==0 && l.state==State.Awaiting && msg.sender==l.winner && block.timestamp<l.payEnd,"not payable");
-        require(msg.value==l.best-l.deposit,"amount");
+        _take(l.best-l.deposit,false);
         l.state=State.Sold;
         ticket(id,msg.sender,bytes32(0),proof);
         move(id,Stage.Packing,block.timestamp+72 hours,0);
@@ -206,9 +207,16 @@ contract Bidora {
         uint amount=balance[msg.sender];
         require(amount>0,"empty");
         balance[msg.sender]=0;
+        _payOut(amount);
+        emit Withdrawn(msg.sender,amount);
+    }
+    function _take(uint amount,bool deposit) internal virtual {
+        if(deposit) require(msg.value==amount,"time or deposit");
+        require(msg.value==amount,"amount");
+    }
+    function _payOut(uint amount) internal virtual {
         (bool ok,)=payable(msg.sender).call{value:amount}("");
         require(ok,"transfer");
-        emit Withdrawn(msg.sender,amount);
     }
 
     function collect(uint id) private {

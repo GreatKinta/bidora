@@ -60,7 +60,9 @@ module.exports = function persistentChain(dir) {
     }
     // Restore virtual time, including elapsed real time while Docker was stopped.
     const delta = offset - Number(await rpc('evm_increaseTime', [0]))
-    if (delta) await rpc('evm_increaseTime', [delta])
+    // Hardhat rejects negative time increments. Restore the journal's offset
+    // against wall time, including when the host clock has moved backwards.
+    if (delta > 0) await rpc('evm_increaseTime', [delta])
     console.log('Bidora restored block', Number(tip.number))
     let queue = Promise.resolve()
     let broken = false

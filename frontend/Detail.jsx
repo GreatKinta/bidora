@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { ArrowLeft, ShieldCheck, LockKeyhole, ArrowRight } from 'lucide-react'
-import { hexlify, randomBytes, parseEther } from 'ethers'
-import { Contract, BrowserProvider } from 'ethers'
+import { hexlify, randomBytes } from 'ethers'
+
 import { Order, canViewOrder, Reputation } from './Orders'
 import { backupKey, seal, unseal } from './backup'
 import { hasOrder } from '../shared/orders'
@@ -12,7 +12,7 @@ import {
   api,
   Copy,
   eq,
-  eth,
+  money,
   code,
   date,
   short,
@@ -64,13 +64,13 @@ export function History({ events }) {
               {e.wallet || e.seller || e.winner ? (
                 <Copy value={e.wallet || e.seller || e.winner} />
               ) : (
-                <span>{e.type === 'Settled' ? 'Hoàn ' + eth(e.refund) + ' ETH' : '—'}</span>
+                <span>{e.type === 'Settled' ? 'Hoàn ' + money(e.refund) + ' VNĐ' : '—'}</span>
               )}
               <span>
                 {e.type === 'Finalized'
-                  ? 'Cọc chưa mở ' + eth(e.forfeited) + ' ETH'
+                  ? 'Cọc chưa mở ' + money(e.forfeited) + ' VNĐ'
                   : e.amount || e.price || e.fee
-                    ? eth(e.amount || e.price || e.fee) + ' ETH'
+                    ? money(e.amount || e.price || e.fee) + ' VNĐ'
                     : '—'}
               </span>
               <Copy value={e.hash} label={'Tx ' + short(e.hash)} />
@@ -97,11 +97,11 @@ export function Ledger() {
       <div className="panel between">
         <div>
           <small>Tổng phạt đã ghi nhận</small>
-          <h2>{eth(penalties)} ETH</h2>
+          <h2>{money(penalties)} VNĐ</h2>
         </div>
         <div>
           <small>Phí sàn đã thu</small>
-          <h2>{eth(fees)} ETH</h2>
+          <h2>{money(fees)} VNĐ</h2>
         </div>
         <div>
           Quỹ <Copy value={config.treasury} />
@@ -134,7 +134,7 @@ export function Ledger() {
             )
           }
         >
-          Rút quỹ V1 · {eth(legacyTreasury)} ETH
+          Rút quỹ V1 · {money(legacyTreasury)} VNĐ
         </button>
       )}
       {me?.admin && (
@@ -146,7 +146,7 @@ export function Ledger() {
                 {code(e.id)} · {e.type === 'Defaulted' ? 'Bỏ cọc' : 'Không mở giá'}
               </span>
               <Copy value={e.wallet} />
-              <b>{lots.find((l) => l.lot === +e.id)?.deposit} ETH</b>
+              <b>{money(lots.find((l) => l.lot === +e.id)?.deposit)} VNĐ</b>
             </div>
           ))}
           {!absent.length && !unpaid.length && <p>Chưa có vi phạm đã chốt.</p>}
@@ -218,7 +218,7 @@ function PrivateBids({ l, mine, tag }) {
         </label>
         {opened ? (
           <>
-            <b>Giá kín · {opened.data.price} ETH</b>
+            <b>Giá kín · {money(opened.data.price)} VNĐ</b>
             {!index ? (
               <button
                 className="btn light"
@@ -260,7 +260,7 @@ function PrivateBids({ l, mine, tag }) {
   )
 }
 function Bid({ l, logs }) {
-  const { config, me, link, setDialog, act, tx, now, busy, go, bidKeys } = useApp()
+  const { config, me, setDialog, act, tx, now, busy, go, bidKeys } = useApp()
   const p = phase(l, now),
     mine = logs.filter((e) => eq(e.wallet, me?.wallet))
   const has = (type) => mine.some((e) => e.type === type)
@@ -290,8 +290,8 @@ function Bid({ l, logs }) {
     return { ...r, data }
   }
   async function submitBid() {
-    if (!/^\d{1,9}(\.\d{1,18})?$/.test(price) || parseEther(price) < parseEther(l.floor))
-      throw Error('Giá phải đạt mức khởi điểm. Dùng dấu chấm thập phân.')
+    if (!/^(0|[1-9]\d{0,14})$/.test(price) || BigInt(price) < BigInt(l.floor))
+      throw Error('Giá phải đạt mức khởi điểm. Nhập số đồng nguyên, không dùng dấu phân cách.')
     const data = { tag, price, salt: hexlify(randomBytes(32)) }
     const hash = digest(l.legacy ? config.legacy : config, l.lot, me.wallet, price, data.salt)
     let previous, proof, key
@@ -318,7 +318,7 @@ function Bid({ l, logs }) {
     if (updating) await tx('updateBid', l.lot, previous, hash, proof)
     else
       await tx('commit', l.lot, hash, ...(l.legacy ? [] : [proof]), {
-        value: parseEther(l.deposit),
+        vnd: BigInt(l.deposit),
       })
     if (key) {
       bidKeys.set(tag, key)
@@ -341,13 +341,7 @@ function Bid({ l, logs }) {
     if (b.tag !== tag || !/^0x[0-9a-f]{64}$/.test(b.salt) || typeof b.price !== 'string')
       throw Error('Tệp không thuộc phiên và ví này.')
     const contract = l.legacy ? config.legacy : config
-    const offer = config.local
-      ? await api('local/offer/' + l.lot)
-      : await new Contract(
-          contract.address,
-          contract.abi,
-          new BrowserProvider(window.ethereum),
-        ).offers(l.lot, me.wallet)
+    const offer = await api('local/offer/' + l.lot)
     if (offer.digest !== digest(contract, l.lot, me.wallet, b.price, b.salt))
       throw Error(
         'Tệp không khớp cam kết hiện tại. Hãy dùng tệp của lần đặt giá thành công cuối cùng.',
@@ -369,12 +363,6 @@ function Bid({ l, logs }) {
     return (
       <button className="btn primary" onClick={() => setDialog('login')}>
         Đăng nhập để tham gia
-      </button>
-    )
-  if (!me.ready && !me.wallet)
-    return (
-      <button className="btn primary" onClick={link}>
-        {config.local ? 'Tạo ví Hardhat' : 'Liên kết MetaMask'}
       </button>
     )
   if (p === 7)
@@ -405,8 +393,8 @@ function Bid({ l, logs }) {
             {updating && (
               <>
                 <p>
-                  Đã cọc {l.deposit} ETH. Bạn có thể tăng hoặc giảm giá trước hạn. Chỉ cam kết cuối
-                  cùng có hiệu lực.
+                  Đã cọc {money(l.deposit)} VNĐ. Bạn có thể tăng hoặc giảm giá trước hạn. Chỉ cam
+                  kết cuối cùng có hiệu lực.
                 </p>
                 <button className="btn primary" disabled={busy} onClick={() => edit(true)}>
                   Cập nhật giá kín
@@ -417,12 +405,12 @@ function Bid({ l, logs }) {
         ) : (
           <>
             <label>
-              {updating ? 'Giá kín mới (ETH)' : 'Giá kín của bạn (ETH)'}
+              {updating ? 'Giá kín mới (VNĐ)' : 'Giá kín của bạn (VNĐ)'}
               <input
                 value={price}
                 disabled={busy}
-                inputMode="decimal"
-                placeholder={'Tối thiểu ' + l.floor}
+                inputMode="numeric"
+                placeholder={'Tối thiểu ' + money(l.floor)}
                 onChange={(e) => {
                   setPrice(e.target.value)
                   setSalt('')
@@ -476,7 +464,9 @@ function Bid({ l, logs }) {
               {exportFile && <small>Tệp chứa giá và mã bí mật. Hãy giữ riêng.</small>}
             </>
             {updating && (
-              <p>Chỉ trả phí mạng. Nếu bằng giá, ưu tiên cam kết cuối được xác nhận sớm hơn.</p>
+              <p>
+                Không thu thêm tiền cọc. Nếu bằng giá, ưu tiên cam kết cuối được xác nhận sớm hơn.
+              </p>
             )}
             <button
               className="btn primary"
@@ -490,7 +480,7 @@ function Bid({ l, logs }) {
             >
               {updating
                 ? 'Xác nhận cập nhật · Không cọc thêm'
-                : 'Cam kết và cọc ' + l.deposit + ' ETH'}
+                : 'Cam kết và cọc ' + money(l.deposit) + ' VNĐ'}
             </button>
             {updating && (
               <button
@@ -559,15 +549,13 @@ function Bid({ l, logs }) {
             {salt && (
               <>
                 <label>
-                  Giá đã cam kết (ETH)
+                  Giá đã cam kết (VNĐ)
                   <input value={price} readOnly />
                 </label>
                 <button
                   className="btn primary"
                   disabled={busy}
-                  onClick={() =>
-                    act(() => tx('reveal', l.lot, parseEther(price), salt), 'Đã mở giá')
-                  }
+                  onClick={() => act(() => tx('reveal', l.lot, BigInt(price), salt), 'Đã mở giá')}
                 >
                   Xác nhận mở giá
                 </button>
@@ -580,21 +568,21 @@ function Bid({ l, logs }) {
       {(p === 2 || (l.legacy && p === 4)) &&
         call(now >= l.payEnd ? 'Chốt phiên và xử lý quá hạn' : 'Chốt kết quả', 'finalize')}
       {p >= 2 && (!l.fake || l.collected) && has('Committed') && !has('Revealed') && (
-        <p className="notice">Không mở giá hợp lệ. Mất {l.deposit} ETH cọc.</p>
+        <p className="notice">Không mở giá hợp lệ. Mất {money(l.deposit)} VNĐ cọc.</p>
       )}
       {l.legacy &&
         p >= 2 &&
         win &&
         now < l.payEnd &&
         l.state < 2 &&
-        call('Thanh toán ' + eth(BigInt(l.best) - parseEther(l.deposit)) + ' ETH', 'pay', {
-          value: BigInt(l.best) - parseEther(l.deposit),
+        call('Thanh toán ' + money(BigInt(l.best) - BigInt(l.deposit)) + ' VNĐ', 'pay', {
+          vnd: BigInt(l.best) - BigInt(l.deposit),
         })}
       {p >= 2 &&
         has('Revealed') &&
         !win &&
         !has('Refunded') &&
-        call('Nhận lại cọc ' + l.deposit + ' ETH', 'refund')}
+        call('Nhận lại cọc ' + money(l.deposit) + ' VNĐ', 'refund')}
       {p === 6 && owner && (
         <button className="btn light" onClick={() => go('account')}>
           Quản lý đấu giá lại
@@ -606,7 +594,7 @@ function Bid({ l, logs }) {
           disabled={busy}
           onClick={() => act(() => tx('withdraw'), 'Đã rút tiền về ví')}
         >
-          Rút {eth(me.balance)} ETH về ví
+          Rút {money(me.balance)} VNĐ về ví
         </button>
       )}
       {me.admin && (l.state === 0 || l.legacy) && p < 5 && now < l.payEnd && <Advance l={l} />}
@@ -614,7 +602,7 @@ function Bid({ l, logs }) {
   )
 }
 export function Detail() {
-  const { lots, param, go, events, now, me, walletKey } = useApp()
+  const { lots, param, go, events, now, me } = useApp()
   const l = lots.find((x) => x.lot === Number(param))
   if (!l) return <Empty>Không tìm thấy phiên trên mạng hiện tại.</Empty>
   const logs = events.filter((e) => Number(e.id) === l.lot)
@@ -652,11 +640,11 @@ export function Detail() {
           <div className="between">
             <div>
               <small>Giá khởi điểm</small>
-              <h3>{l.floor} ETH</h3>
+              <h3>{money(l.floor)} VNĐ</h3>
             </div>
             <div>
               <small>Tiền cọc</small>
-              <h3>{l.deposit} ETH</h3>
+              <h3>{money(l.deposit)} VNĐ</h3>
             </div>
             <div>
               <small>Đã mở / Đã đặt</small>
@@ -689,7 +677,7 @@ export function Detail() {
             <div>
               {l.winner ? (
                 <>
-                  {p === 6 ? 'Ví bỏ cọc' : 'Giá cao nhất'} · <b>{eth(l.best)} ETH</b> ·{' '}
+                  {p === 6 ? 'Ví bỏ cọc' : 'Giá cao nhất'} · <b>{money(l.best)} VNĐ</b> ·{' '}
                   <Copy value={l.winner} />
                 </>
               ) : (
@@ -720,8 +708,6 @@ export function Detail() {
               l.lot +
               ':' +
               p +
-              ':' +
-              walletKey +
               ':' +
               logs.filter(
                 (e) => eq(e.wallet, me?.wallet) && ['Committed', 'BidUpdated'].includes(e.type),

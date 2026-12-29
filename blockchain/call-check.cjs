@@ -9,6 +9,7 @@ module.exports = function callCheck(rpc) {
   // Only the original local V2 runtime with the three standard demo roles.
   const original = '0xcbead64ed13f17cb167fb726a7c456bce75bc14c6a1fea376434c8981524664d'
   const versions = [
+    require('../.local/contractVND.json'),
     require('../.local/contract.json'),
     require('../.local/contractV1.json'),
   ].filter((a) => !a.abi.some((f) => ['fallback', 'receive'].includes(f.type)))
@@ -37,7 +38,7 @@ module.exports = function callCheck(rpc) {
         return
       const code = await rpc('eth_getCode', [address, 'latest'])
       if (keccak256(code) !== original) return
-      version = versions[0]
+      version = versions[1]
       pending.set(address, version.bytecode + tx.input.slice(-192))
     }
     const selectors = new Set()

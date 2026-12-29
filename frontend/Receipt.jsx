@@ -1,5 +1,5 @@
 import React from 'react'
-import { useApp, Copy, eth, short, date, Phase, eq, code } from './core'
+import { useApp, Copy, money, short, date, Phase, eq, code } from './core'
 import { receipt } from '../shared/receipt'
 
 const methods = {
@@ -33,10 +33,7 @@ const actions = [
 ]
 export default function Receipt({ l }) {
   const { events } = useApp()
-  const { txs, paid, settled, buyer, seller, incoming, gas, allocated, balanced } = receipt(
-    l,
-    events,
-  )
+  const { txs, paid, settled, buyer, seller, incoming, allocated, balanced } = receipt(l, events)
   if (!paid) return null
   const deposit = txs.find((t) => t.method === 'commit' && eq(t.signer, l.winner))
   const credit = (v, t) =>
@@ -68,7 +65,7 @@ export default function Receipt({ l }) {
           ['Cọc của người thắng', deposit?.value],
           ['Thanh toán thêm', paid.value],
           ['Tổng đã nộp', incoming],
-          ['Gas người mua', gas],
+
           ...(settled
             ? [
                 ['Hoàn cho người mua', settled.refund, credit(settled.refund, buyer)],
@@ -80,7 +77,7 @@ export default function Receipt({ l }) {
         ].map(([key, v, note]) => (
           <div key={key}>
             <small>{key}</small>
-            <b>{v === undefined ? '—' : eth(v) + ' ETH'}</b>
+            <b>{v === undefined ? '—' : money(v) + ' VNĐ'}</b>
             {note && <small>{note}</small>}
           </div>
         ))}
@@ -92,10 +89,7 @@ export default function Receipt({ l }) {
             : 'Chưa khớp số tiền. Kiểm tra lịch sử giao dịch.'}
         </div>
       )}
-      <small>
-        Gas tính theo giao dịch trong dòng thời gian, tách khỏi giá mua. Một lần rút có thể gộp
-        nhiều phiên.
-      </small>
+      <small>Hệ thống chi trả phí mạng. Một lần rút có thể gộp nhiều phiên.</small>
       <h3>Dòng thời gian</h3>
       <div className="timeline">
         {txs.map((t) => (
@@ -104,10 +98,8 @@ export default function Receipt({ l }) {
               {date(t.stamp)} · Khối {t.block}
             </small>
             <b>{label(t)}</b>
-            <small>
-              {short(t.signer)} · Gas {eth(t.gas)} ETH
-            </small>
-            {t.type === 'Withdrawn' && <small>Tổng rút về ví {eth(t.amount)} ETH</small>}
+            <small>{short(t.signer)}</small>
+            {t.type === 'Withdrawn' && <small>Tổng rút về ví {money(t.amount)} VNĐ</small>}
             <Copy value={t.hash} label={'Tx ' + short(t.hash)} />
             <small className="printHash">{t.hash}</small>
           </div>

@@ -28,7 +28,7 @@ import {
   code,
   Clock,
   Phase,
-  EthIcon,
+  money,
   Empty,
 } from './core'
 const icons = [LayoutGrid, Laptop, Camera, Watch, Headphones, Bike, Shirt, Boxes]
@@ -50,10 +50,7 @@ function Hero({ items }) {
         <div className="metrics">
           <div>
             <small>Giá khởi điểm</small>
-            <strong>
-              <EthIcon />
-              {l.floor} ETH
-            </strong>
+            <strong>{money(l.floor)} VNĐ</strong>
           </div>
           <div>
             <small>Thời gian còn lại</small>
@@ -125,7 +122,7 @@ export function Card({ l }) {
         <div className="between values">
           <div>
             <small>Giá khởi điểm</small>
-            <b>{l.floor} ETH</b>
+            <b>{money(l.floor)} VNĐ</b>
           </div>
           <div>
             <small>{phase(l, now) > 4 ? 'Trạng thái' : 'Còn lại'}</small>

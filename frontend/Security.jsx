@@ -204,7 +204,7 @@ function Review({ person: p }) {
   )
 }
 export function Security({ passwordOnly = false, manage }) {
-  const { me, act, busy, now, link, local } = useApp()
+  const { me, act, busy, now } = useApp()
   if (passwordOnly)
     return (
       <section className="panel stack">
@@ -235,10 +235,6 @@ export function Security({ passwordOnly = false, manage }) {
           </div>
           {!me.emailOk ? (
             <Verify />
-          ) : !me.wallet ? (
-            <button className="btn dark" onClick={link}>
-              {local ? 'Tạo ví Hardhat' : 'Liên kết MetaMask'}
-            </button>
           ) : me.kyc === 'PENDING' ? (
             <p>Admin đang kiểm tra hồ sơ. Bạn có thể tiếp tục xem các phiên đấu giá.</p>
           ) : me.kyc !== 'OK' || me.recheck ? (
@@ -275,7 +271,7 @@ export function Security({ passwordOnly = false, manage }) {
             <>
               <p className="success">Email, hồ sơ và ví đã xác minh.</p>
               <button className="btn light" onClick={manage}>
-                Quản lý ví và đổi địa chỉ
+                Quản lý ví VNĐ
               </button>
             </>
           )}
@@ -316,16 +312,20 @@ const incidentNames = {
   SUCCESS: 'Giao dịch thành công',
 }
 export function Violations() {
-  const { me, go } = useApp()
+  const { me, go, config } = useApp()
   return (
     <div className="panel stack">
       <h3>Lịch sử uy tín và vi phạm</h3>
       {!me.history.length && <p>Chưa có lịch sử.</p>}
       {me.history.map((e) => (
         <div className="line" key={e.id}>
-          <button className="link" onClick={() => go('lot/' + e.lot)}>
-            Phiên #{e.lot}
-          </button>
+          {!e.id.startsWith(config.run + ':') ? (
+            <span>Phiên cũ #{e.lot}</span>
+          ) : (
+            <button className="link" onClick={() => go('lot/' + e.lot)}>
+              Phiên #{e.lot}
+            </button>
+          )}
           <span>
             {incidentNames[e.kind]} · {date(e.stamp)}
           </span>

@@ -269,11 +269,11 @@
     }
   </style>
   <header>
-    <b><i>↗</i> Bidora</b><small>HARDHAT 31337　/　ETH thử nghiệm</small
+    <b><i>↗</i> Bidora</b><small>HARDHAT 31337　/　VNĐ thử nghiệm</small
     ><a href="#guide">Giải thích cơ chế ↓</a>
   </header>
   <main>
-    <h1>Theo dấu ETH trong một phiên đấu giá</h1>
+    <h1>Theo dấu VNĐ trong một phiên đấu giá</h1>
     <p>
       Chọn tình huống, bấm <strong>Tiếp theo</strong> và quan sát số dư sau từng giao dịch. Đây là
       bản phát lại ngoại tuyến, không cần kết nối ví.
@@ -293,7 +293,7 @@
           <p id="note"></p>
           <div class="metrics">
             <div><small>Ví ký</small><b id="who"></b></div>
-            <div><small>ETH gửi vào</small><b id="value"></b></div>
+            <div><small>VNĐ gửi vào</small><b id="value"></b></div>
             <div><small>Đã mở / đặt</small><b id="bids"></b></div>
           </div>
         </div>
@@ -302,7 +302,7 @@
             <h3 id="balance"></h3>
             <strong id="locked"></strong>
           </div>
-          <small>Số dư có thể rút từ hợp đồng, tính bằng ETH</small>
+          <small>Số dư có thể rút từ hợp đồng, tính bằng VNĐ</small>
           <div class="funds" id="funds"></div>
           <div class="row"><small id="revenue"></small><strong id="best"></strong></div>
         </div>
@@ -314,8 +314,7 @@
           <summary id="tx"></summary>
           <pre id="facts"></pre>
           <small
-            >Gas là phí mạng của ví ký, không nằm trong cọc hoặc phí sàn. Các số lớn trong nhật ký
-            tiền là wei. 1 ETH = 10¹⁸ wei.</small
+            >Phí mạng do hệ thống trả. Sổ giao dịch tính bằng đồng Việt Nam mô phỏng.</small
           >
         </details>
       </section>
@@ -325,9 +324,9 @@
       <details open>
         <summary>01　Đọc số dư và biên lai</summary>
         <p>
-          <b>ETH trong hợp đồng = ETH đang giữ + tổng quyền rút.</b> Ví dụ sau khi An xác nhận nhận
-          hàng, hợp đồng còn 4,2 ETH. Trong đó người bán được rút 3,92 ETH, quỹ được rút 0,28 ETH.
-          Không còn khoản nào bị khóa. Sau khi cả hai rút, hợp đồng còn 0 ETH.
+          <b>VNĐ trong hợp đồng = VNĐ đang giữ + tổng quyền rút.</b> Ví dụ sau khi An xác nhận nhận
+          hàng, hợp đồng còn 42.000.000 VNĐ. Trong đó người bán được rút 39.200.000 VNĐ, quỹ được rút 2.800.000 VNĐ.
+          Không còn khoản nào bị khóa. Sau khi cả hai rút, hợp đồng còn 0 VNĐ.
         </p>
         <p>
           Bấm dòng khối để xem mã giao dịch, địa chỉ người ký, nonce, gas và các sự kiện. Một giao
@@ -338,16 +337,10 @@
       <details>
         <summary>02　Ai giữ khóa, ai được làm gì?</summary>
         <p>
-          <b>MetaMask</b> ký thông điệp liên kết có địa chỉ, tài khoản, tên miền và mã ngẫu nhiên
-          dùng một lần trong 5 phút. Bước này không chuyển ETH. <b>Hardhat tích hợp</b> dùng máy chủ
-          ký bằng ví demo sau khi người dùng xác nhận. Không dùng tiền thật. Chuyển cách ký không
-          chuyển số dư.
-        </p>
+          Máy chủ ký bằng tài khoản Hardhat nội bộ sau khi kiểm tra PIN giao dịch. Người dùng chỉ thao tác với VNĐ mô phỏng.</p>
         <p>
           Backend kiểm tra email, hồ sơ CCCD mô phỏng, ví và lịch sử vi phạm. Ví dịch vụ gọi
-          permissions để cập nhật verified, buyLock và sellLock. Đổi ví chỉ thực hiện sau khi xử lý
-          nghĩa vụ đang mở. Quyền rút cũ vẫn gắn với địa chỉ cũ.
-        </p>
+          permissions để cập nhật verified, buyLock và sellLock.</p>
         <p>
           Admin duyệt và ký create. Dịch vụ registrar xác nhận sao lưu và thông tin giao hàng,
           chuyển tiếp quyết định kiểm duyệt. Treasury là ví quỹ, khác ví Admin và dịch vụ. Nút rút
@@ -362,7 +355,7 @@
         <summary>03　Cam kết khác mã hóa như thế nào?</summary>
         <pre>
 digest = keccak256(abi.encode(
-  chainId, contract, lotId, wallet, priceWei, salt
+  chainId, contract, lotId, wallet, priceVnd, salt
 ))</pre>
         <p>
           <b>Cam kết</b> là mã băm dùng đối chiếu. Salt ngẫu nhiên 32 byte được tạo riêng mỗi lần.
@@ -418,7 +411,7 @@ digest = keccak256(abi.encode(
           động hoàn.
         </p>
         <p>
-          <b>Phí sàn = (giá trúng − tiền hoàn) / 50</b>, lấy phần nguyên theo wei. Phí trừ vào phần
+          <b>Phí sàn = (giá trúng − tiền hoàn) / 50</b>, lấy phần nguyên theo đồng. Phí trừ vào phần
           người bán. Hoàn đủ thì phí bằng 0. Hủy trước thanh toán hoàn cọc. Hàng giả đã xác nhận có
           thể miễn cọc chưa mở đang chờ thu. Sau khi phân bổ, tố cáo và bồi thường không tự đảo giao
           dịch đã kết thúc.
@@ -446,7 +439,7 @@ digest = keccak256(abi.encode(
       </details>
     </section>
     <footer>
-      Phiên bản hợp đồng V2 · Mỗi tình huống triển khai hợp đồng riêng và cấp quyền cho ví mẫu trước
+      Hợp đồng BidoraVND · Mỗi tình huống triển khai hợp đồng riêng và cấp quyền cho ví mẫu trước
       bước đầu tiên. Dữ liệu lấy từ Hardhat chạy trong bộ nhớ. Script mô phỏng máy chủ, ảnh, điều
       khoản và vận chuyển bằng dữ liệu mẫu. Các mã giao dịch này thuộc lần chạy riêng, không tra
       được trên Etherscan hoặc mạng Bidora đang sử dụng.
@@ -456,7 +449,7 @@ digest = keccak256(abi.encode(
     const runs = /*RUN_DATA*/ []
     const el = (id) => document.getElementById(id)
     const text = (id, value) => (el(id).textContent = value)
-    const fmt = (v) => String(v).replace('.', ',')
+    const fmt = (v) => BigInt(v).toLocaleString('vi-VN')
     let run = 0,
       index = 0,
       timer
@@ -510,8 +503,8 @@ digest = keccak256(abi.encode(
       text('who', s.actor)
       text('value', fmt(s.value))
       text('bids', s.opened + ' / ' + s.bids)
-      text('balance', 'Trong hợp đồng · ' + fmt(s.held) + ' ETH')
-      text('locked', 'Đang giữ · ' + fmt(s.locked) + ' ETH')
+      text('balance', 'Trong hợp đồng · ' + fmt(s.held) + ' VNĐ')
+      text('locked', 'Đang giữ · ' + fmt(s.locked) + ' VNĐ')
       el('funds').innerHTML = s.credit
         .map(
           (v, i) =>
@@ -526,11 +519,11 @@ digest = keccak256(abi.encode(
         .join('')
       text(
         'revenue',
-        'Quỹ đã thu lũy kế · Phí ' + fmt(s.fees) + ' ETH + phạt ' + fmt(s.penalties) + ' ETH',
+        'Quỹ đã thu lũy kế · Phí ' + fmt(s.fees) + ' VNĐ + phạt ' + fmt(s.penalties) + ' VNĐ',
       )
       text(
         'best',
-        s.leader ? 'Giá cao nhất · ' + s.leader + ' · ' + fmt(s.best) + ' ETH' : 'Chưa có giá mở',
+        s.leader ? 'Giá cao nhất · ' + s.leader + ' · ' + fmt(s.best) + ' VNĐ' : 'Chưa có giá mở',
       )
       text(
         'tx',
@@ -544,7 +537,7 @@ digest = keccak256(abi.encode(
           'Người ký   ' + s.actor + ' · ' + s.sender,
           'Nonce      ' + s.nonce,
           'Gas dùng   ' + s.gasUsed,
-          'Phí gas    ' + s.gas + ' ETH',
+          'Phí mạng   Hệ thống chi trả',
           s.digest ? 'Cam kết    ' + s.digest : '',
           JSON.stringify(s.events, null, 2),
         ].join('\n'),

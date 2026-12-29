@@ -2,9 +2,9 @@
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const { ethers: e, network } = require('hardhat')
-const artifact = require('../.local/contract.json')
-const wei = e.parseEther,
-  eth = (n) => e.formatEther(n).replace(/\.0$/, '')
+const artifact = require('../.local/contractVND.json')
+const units = (value) => e.parseUnits(String(value), 7)
+const dong = (n) => String(n)
 const hash = (types, values) => e.keccak256(e.AbiCoder.defaultAbiCoder().encode(types, values))
 async function main() {
   assert.equal(network.name, 'hardhat')
@@ -25,7 +25,7 @@ async function main() {
     'Đã phân bổ',
   ]
   const cases = []
-  const fee = wei('0.2')
+  const fee = units('0.2')
   for (const [k, title] of [
     'Mua thành công',
     'Bỏ cọc & đấu lại',
@@ -42,6 +42,11 @@ async function main() {
       fund.address,
     )
     await contract.waitForDeployment()
+    const bank = new e.Contract(await contract.ledger(), require('../.local/bank.json').abi, admin)
+    for (const w of [A, B, C]) {
+      await (await bank.connect(w).request(100000000, false)).wait()
+      await (await bank.review(await bank.count(), true)).wait()
+    }
     const steps = []
     cases.push({ title, address: contract.target, steps })
     const who = (w) => labels[w.address]
@@ -49,21 +54,28 @@ async function main() {
       lot,
       held = 0n
     async function step(actor, method, args, headline, note, value = 0n) {
-      const tx = await contract.connect(actor)[method](...args, { value })
+      const tx = await contract.connect(actor)[method](...args)
       const r = await tx.wait()
       assert.equal(r.status, 1)
-      const events = r.logs.map((row) => {
-        const parsed = contract.interface.parseLog(row)
-        return {
-          name: parsed.name,
-          fields: Object.fromEntries(
-            parsed.fragment.inputs.map((f, i) => [f.name, String(parsed.args[i])]),
-          ),
-        }
-      })
+      const events = r.logs
+        .filter((row) => row.address === contract.target)
+        .map((row) => {
+          const parsed = contract.interface.parseLog(row)
+          return {
+            name: parsed.name,
+            fields: Object.fromEntries(
+              parsed.fragment.inputs.map((f, i) => [f.name, String(parsed.args[i])]),
+            ),
+          }
+        })
       held += value
       if (method === 'withdraw') held -= BigInt(events[0].fields.amount)
-      assert.equal(await e.provider.getBalance(contract.target), held)
+      assert.equal(await e.provider.getBalance(contract.target), 0n)
+      const available = await Promise.all(actors.slice(2).map((w) => bank.available(w.address)))
+      assert.equal(
+        available.reduce((a, b) => a + b, held),
+        300000000n,
+      )
       const credit = await Promise.all(actors.slice(2).map((w) => contract.balance(w.address)))
       const locked = held - credit.reduce((a, b) => a + b, 0n)
       assert(locked >= 0n)
@@ -84,20 +96,20 @@ async function main() {
         events,
         hash: r.hash,
         block: r.blockNumber,
-        gas: eth(r.fee),
+        gas: String(r.fee),
         gasUsed: String(r.gasUsed),
         nonce: tx.nonce,
-        value: eth(value),
+        value: dong(value),
         stage,
-        held: eth(held),
-        locked: eth(locked),
-        credit: credit.map(eth),
-        best: eth(lot.best),
+        held: dong(held),
+        locked: dong(locked),
+        credit: credit.map(dong),
+        best: dong(lot.best),
         leader: labels[lot.winner],
         bids: Number(lot.bids),
         opened: Number(lot.opened),
-        fees: eth(await contract.fees()),
-        penalties: eth(await contract.penalties()),
+        fees: dong(await contract.fees()),
+        penalties: dong(await contract.penalties()),
       })
     }
     const product = e.id('laptop')
@@ -109,14 +121,14 @@ async function main() {
           product,
           e.id('request' + n),
           seller.address,
-          wei('1'),
+          units('1'),
           fee,
           [600, 600, 600],
           e.id('terms' + n),
         ],
         n === 1 ? 'Admin mở phiên bán laptop' : 'Mở lại với mã phiên mới',
         n === 1
-          ? 'Giá khởi điểm 1 ETH, cọc chung 0,2 ETH. Admin ký sau khi duyệt. Hợp đồng lưu địa chỉ người bán, ba hạn và mã băm điều khoản. Cả ba giai đoạn demo dài 10 phút.'
+          ? 'Giá khởi điểm 10.000.000 VNĐ, cọc chung 2.000.000 VNĐ. Admin ký sau khi duyệt. Hợp đồng lưu địa chỉ người bán, ba hạn và mã băm điều khoản. Cả ba giai đoạn demo dài 10 phút.'
           : 'Cùng sản phẩm, cùng người bán, mã yêu cầu mới. Hợp đồng kiểm tra lần trước đã thất bại. Cọc cũ không được dùng lại.',
       )
     for (const w of [seller, A, B, C])
@@ -138,7 +150,7 @@ async function main() {
       const salt = e.hexlify(e.randomBytes(32))
       const d = hash(
         ['uint256', 'address', 'uint256', 'address', 'uint256', 'bytes32'],
-        [31337, contract.target, n, w.address, wei(price), salt],
+        [31337, contract.target, n, w.address, units(price), salt],
       )
       const data = { tag: [contract.target, n, w.address].join(':'), price, salt }
       const pass = e.hexlify(e.randomBytes(16))
@@ -153,7 +165,7 @@ async function main() {
         who(w) + (old ? ' thay cam kết, không cọc lại' : ' nộp cọc và giấu giá'),
         old
           ? 'Ví ký mã băm mới. Số người đặt giữ nguyên. Thứ tự ưu tiên đổi theo lần cập nhật. Tệp của cam kết trước không còn mở được giá.'
-          : 'Trước khi ký, bản sao được mã hóa rồi giải mã thử. Trên chuỗi chỉ có cam kết, chữ ký xác nhận và khoản cọc như nhau. Số ETH gửi lúc này không tiết lộ giá đặt.',
+          : 'Trước khi ký, bản sao được mã hóa rồi giải mã thử. Trên chuỗi chỉ có cam kết, chữ ký xác nhận và khoản cọc như nhau. Số VNĐ gửi lúc này không tiết lộ giá đặt.',
         old ? 0n : fee,
       )
       steps.at(-1).digest = d
@@ -163,9 +175,9 @@ async function main() {
       await step(
         w,
         'reveal',
-        [n, wei(price), salt],
-        who(w) + ' mở giá ' + price + ' ETH',
-        'Ví công khai giá và salt. Hợp đồng băm lại dữ liệu, kiểm tra giá sàn và so với cam kết hiện hành. Không nộp thêm ETH.' +
+        [n, units(price), salt],
+        who(w) + ' mở giá ' + units(price).toLocaleString('vi-VN') + ' VNĐ',
+        'Ví công khai giá và salt. Hợp đồng băm lại dữ liệu, kiểm tra giá sàn và so với cam kết hiện hành. Không nộp thêm VNĐ.' +
           (k === 7
             ? ' Bình chốt mức 3 trước lần sửa của An, nên Bình được ưu tiên khi bằng giá.'
             : ''),
@@ -190,12 +202,12 @@ async function main() {
         w,
         'withdraw',
         [],
-        who(w) + ' rút ETH về ví',
-        'Hợp đồng xóa số dư có thể rút trước khi chuyển ETH. Một lần rút lấy toàn bộ số dư của địa chỉ trong hợp đồng. Ví thực nhận còn chịu phí gas.',
+        who(w) + ' rút VNĐ về ví',
+        'Hợp đồng xóa số dư có thể rút trước khi chuyển VNĐ. Một lần rút lấy toàn bộ số dư của địa chỉ trong hợp đồng. Hệ thống trả phí mạng.',
       )
     const record = e.id('mock-record')
     const ship = (i, h, t, amount = '0') =>
-      step(service, 'shipping', [n, i, wei(amount), record], h, t)
+      step(service, 'shipping', [n, i, units(amount), record], h, t)
     const mod = (i, h, t) => step(service, 'moderate', [n, i, record], h, t)
     await bid(A, '3')
     if (k === 4) {
@@ -243,9 +255,9 @@ async function main() {
         'finalize',
         [n],
         'An không thanh toán',
-        'An bỏ thanh toán, Chi không mở giá. Mỗi người mất 0,2 ETH. Quỹ được ghi có 0,4 ETH. Không tự đẩy người đứng thứ hai lên.',
+        'An bỏ thanh toán, Chi không mở giá. Mỗi người mất 2.000.000 VNĐ. Quỹ được ghi có 4.000.000 VNĐ. Không tự đẩy người đứng thứ hai lên.',
       )
-      assert.equal(await contract.penalties(), wei('0.4'))
+      assert.equal(await contract.penalties(), units('0.4'))
       n++
       await create()
       continue
@@ -256,7 +268,7 @@ async function main() {
         'refund',
         [n],
         'Bình nhận lại quyền rút cọc',
-        'Bình mở đúng nhưng thua. 0,2 ETH chuyển từ khoản đang giữ sang số dư có thể rút. Tổng ETH trong hợp đồng chưa giảm.',
+        'Bình mở đúng nhưng thua. 2.000.000 VNĐ chuyển từ khoản đang giữ sang số dư có thể rút. Tổng VNĐ trong hợp đồng chưa giảm.',
       )
       await withdraw(B)
     }
@@ -265,7 +277,7 @@ async function main() {
       A,
       'pay',
       [n, await proof(A, e.ZeroHash)],
-      'An trả thêm ' + eth(amount) + ' ETH',
+      'An trả thêm ' + amount.toLocaleString('vi-VN') + ' VNĐ',
       'Ứng dụng lưu địa chỉ giao hàng riêng và cấp chữ ký thanh toán. Cọc của An được trừ vào giá trúng. Tiền vào hợp đồng, người bán chưa thể rút.',
       amount,
     )
@@ -278,7 +290,7 @@ async function main() {
         'Không có vận đơn sau 72 giờ',
         'Người mua được ghi có đủ tiền, phí sàn bằng 0. Backend xử lý điểm uy tín theo lỗi không gửi hàng.',
       )
-      assert.equal(await contract.balance(A.address), wei('3'))
+      assert.equal(await contract.balance(A.address), units('3'))
       continue
     }
     await ship(
@@ -303,9 +315,9 @@ async function main() {
         'expire',
         [n],
         'Giải ngân sau 48 giờ',
-        'Không có tranh chấp. Dịch vụ gọi expire sau hạn. 3 ETH được chia thành 2,94 ETH cho người bán và 0,06 ETH phí.',
+        'Không có tranh chấp. Dịch vụ gọi expire sau hạn. 30.000.000 VNĐ được chia thành 29.400.000 VNĐ cho người bán và 600.000 VNĐ phí.',
       )
-      assert.equal(await contract.balance(seller.address), wei('2.94'))
+      assert.equal(await contract.balance(seller.address), units('2.94'))
       continue
     }
     if (k === 0) {
@@ -314,10 +326,10 @@ async function main() {
         'receiveGoods',
         [n],
         'An xác nhận đã nhận hàng',
-        '4 ETH tiền mua được chia thành 3,92 cho người bán và 0,08 phí sàn. Quỹ nhận thêm 0,2 cọc của Chi. Tổng quỹ được rút là 0,28 ETH.',
+        '40.000.000 VNĐ tiền mua được chia thành 39.200.000 cho người bán và 800.000 phí sàn. Quỹ nhận thêm 2.000.000 cọc của Chi. Tổng quỹ được rút là 2.800.000 VNĐ.',
       )
-      assert.equal(await contract.balance(fund.address), wei('0.28'))
-      assert.equal(await contract.balance(seller.address), wei('3.92'))
+      assert.equal(await contract.balance(fund.address), units('0.28'))
+      assert.equal(await contract.balance(seller.address), units('3.92'))
       await withdraw(seller)
       await withdraw(fund)
       assert.equal(held, 0n)
@@ -333,11 +345,11 @@ async function main() {
     if (k === 2) {
       await ship(
         6,
-        'Admin duyệt hoàn 0,5 ETH',
-        'An giữ hàng. Giá trị còn lại là 2,5 ETH. Phí sàn 0,05 ETH nên người bán được rút 2,45 ETH.',
+        'Admin duyệt hoàn 5.000.000 VNĐ',
+        'An giữ hàng. Giá trị còn lại là 25.000.000 VNĐ. Phí sàn 500.000 VNĐ nên người bán được rút 24.500.000 VNĐ.',
         '0.5',
       )
-      assert.equal(await contract.balance(seller.address), wei('2.45'))
+      assert.equal(await contract.balance(seller.address), units('2.45'))
       continue
     }
     await mod(
@@ -350,7 +362,7 @@ async function main() {
       'claim',
       [n, C.address],
       'Chi được hoàn cọc dù chưa mở',
-      'Khoản phạt đang chờ được miễn do hàng giả. Chi có thể rút 0,2 ETH.',
+      'Khoản phạt đang chờ được miễn do hàng giả. Chi có thể rút 2.000.000 VNĐ.',
     )
     await ship(
       6,
@@ -371,9 +383,9 @@ async function main() {
     await ship(
       9,
       'Xác nhận nhận hàng trả',
-      'Hoàn đủ 3 ETH cho An. Không thu phí sàn, không thu cọc của Chi.',
+      'Hoàn đủ 30.000.000 VNĐ cho An. Không thu phí sàn, không thu cọc của Chi.',
     )
-    assert.equal(await contract.balance(A.address), wei('3'))
+    assert.equal(await contract.balance(A.address), units('3'))
     assert.equal(await contract.balance(fund.address), 0n)
   }
   const raw = JSON.stringify(cases)
