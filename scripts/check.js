@@ -83,7 +83,7 @@ function session() {
     if (r.headers.has('set-cookie')) cookie = r.headers.get('set-cookie').split(';')[0]
     const text = await r.text()
     assert.equal(r.status, status, endpoint + ' ' + r.status + ' ' + text.slice(0, 160))
-    return JSON.parse(text)
+    return r.headers.get('content-type')?.includes('application/json') ? JSON.parse(text) : text
   }
 }
 async function link(call, i, expected = 200) {
@@ -561,6 +561,26 @@ async function main() {
   assert.equal(await c.balance(config.treasury), 0n)
   console.log('PASS wallet rotation without renewed KYC, seller and treasury withdrawal')
   await restart()
+  const bytes = 10 * 1024 * 1024
+  const upload = (size) =>
+    'data:image/jpeg;base64,' + Buffer.concat([picture], size).toString('base64')
+  const tooLarge = await stranger('listings', { ...form, image: upload(bytes + 1) }, 400)
+  assert.match(tooLarge.error, /10 MB/)
+  await stranger('listings', { ...form, image: upload(bytes + 1024 * 100) }, 413)
+  const big = await stranger('listings', { ...form, image: upload(bytes) })
+  const path = 'listing-image/' + big.id
+  assert.equal((await fetch(url + path)).status, 401)
+  await user(path, undefined, 404)
+  assert.equal((await admin('me')).rows.find((r) => r.id === big.id).image, '/api/' + path)
+  await admin('review', { id: big.id, reason: 'Kiểm tra sửa hồ sơ' })
+  const edited = await stranger('listings', { ...form, image: '/api/' + path, parent: big.id })
+  await approve(edited)
+  const published = await fetch(url + 'image/' + edited.id)
+  assert.equal(published.status, 200)
+  assert.deepEqual(Buffer.from(await published.arrayBuffer()), Buffer.concat([picture], bytes))
+  console.log(
+    'PASS product image 10 MiB: upload, private preview, edit, approval, download and oversize rejection',
+  )
 }
 try {
   await main()

@@ -1,3 +1,4 @@
+import { validProductImage, productImageLimit, imageTooLarge } from '../shared/product-image.js'
 import { timePreview } from '../shared/orders.js'
 import { renewSamples } from './chain.js'
 import { demo } from './demo-key.js'
@@ -69,6 +70,8 @@ app.use((req, res, next) => {
     return res.sendStatus(403)
   next()
 })
+// FileReader encodes uploads as base64. Allow room for the listing fields too.
+app.post('/api/listings', express.json({ limit: 4 * Math.ceil(productImageLimit / 3) + 64 * 1024 }))
 app.use(express.json({ limit: '7mb' }), cookies())
 const fail = (message, status = 400) => {
   throw Object.assign(Error(message), { status })
@@ -117,10 +120,7 @@ const form = z.object({
   title: z.string().trim().min(3).max(100),
   category: z.string().min(1).max(40),
   description: z.string().trim().min(5).max(2000),
-  image: z
-    .string()
-    .max(2400000)
-    .regex(/^(data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+|\/lots\/\d+\.jpg)$/),
+  image: z.string().refine(validProductImage),
   floor: price,
   deposit: price,
   minutes: z.array(z.number().int().min(1).max(43200)).length(3),
@@ -161,13 +161,22 @@ app.get('/api/image/:id', async (req, res) => {
     where: { id: req.params.id, status: 'OPEN', run },
     select: { image: true },
   })
+  sendImage(res, row, 'public, max-age=3600')
+})
+// Avoid returning multi-megabyte base64 strings on every account refresh.
+const privateImage = (id) => '/api/listing-image/' + id
+app.get('/api/listing-image/:id', auth, async (req, res) => {
+  const row = await db.listing.findFirst({
+    where: { id: req.params.id, ...(req.user.admin ? {} : { sellerId: req.user.id }) },
+    select: { image: true },
+  })
+  sendImage(res, row, 'private, no-store')
+})
+function sendImage(res, row, cacheControl) {
   if (!row?.image.startsWith('data:image/')) return res.sendStatus(404)
   const [header, body] = row.image.split(',')
-  res
-    .set('Cache-Control', 'public, max-age=3600')
-    .type(header.slice(5, -7))
-    .send(Buffer.from(body, 'base64'))
-})
+  res.set('Cache-Control', cacheControl).type(header.slice(5, -7)).send(Buffer.from(body, 'base64'))
+}
 app.post('/api/:mode', async (req, res, next) => {
   const mode = req.params.mode
   if (mode === 'logout') return res.clearCookie('bidora').json({})
@@ -269,6 +278,7 @@ app.get(
         .filter((r) => !r.id.startsWith('sample-') || r.run === run)
         .map((r) => ({
           ...r,
+          image: r.image.startsWith('data:') ? privateImage(r.id) : r.image,
           status: r.lot && r.run !== run ? 'ARCHIVED' : r.status,
           args: u.admin && ['PENDING', 'RELIST'].includes(r.status) ? creation(r) : undefined,
         })),
@@ -333,6 +343,7 @@ app.post('/api/listings', auth, async (req, res) => {
     if (!failed && !['REJECTED', 'ARCHIVED'].includes(row.status) && !(row.lot && row.run !== run))
       fail('Chưa thể mở lại.')
     data = { ...data, product: row.product, parent: row.id, version: row.version + 1 }
+    if (req.body.image === privateImage(row.id)) req.body.image = row.image
     if (req.body.reuse) {
       if (!failed) fail('Chỉ dùng lại hồ sơ của phiên thất bại.')
       const { title, description, category, image, floor, deposit, minutes } = row
@@ -445,11 +456,15 @@ app.use(express.static('dist'))
 app.use((err, req, res, next) => {
   const msg =
     err instanceof z.ZodError
-      ? 'Kiểm tra trường dữ liệu ' + (err.issues[0]?.path?.join('.') || 'trong biểu mẫu') + '.'
+      ? req.path === '/api/listings' && err.issues[0]?.path?.[0] === 'image'
+        ? 'Ảnh sản phẩm phải là JPG, PNG hoặc WebP tối đa 10 MB.'
+        : 'Kiểm tra trường dữ liệu ' + (err.issues[0]?.path?.join('.') || 'trong biểu mẫu') + '.'
       : err.code === 'P2002'
         ? 'Ví, email hoặc yêu cầu đã tồn tại.'
         : err.status === 413
-          ? 'Ảnh quá lớn.'
+          ? req.path === '/api/listings'
+            ? imageTooLarge
+            : 'Ảnh quá lớn.'
           : err.status
             ? err.message
             : 'Không thể xử lý yêu cầu. Kiểm tra dữ liệu và mạng Hardhat.'

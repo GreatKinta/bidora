@@ -125,18 +125,20 @@ export function creation(row) {
     parseEther(floor).toString(),
     parseEther(deposit).toString(),
     minutes.split(',').map((n) => Number(n) * 60),
-    id(
-      JSON.stringify([
-        product,
-        version,
-        title,
-        category,
-        description,
-        image,
-        floor,
-        deposit,
-        minutes,
-      ]),
+    keccak256(
+      Buffer.from(
+        JSON.stringify([
+          product,
+          version,
+          title,
+          category,
+          description,
+          image,
+          floor,
+          deposit,
+          minutes,
+        ]),
+      ),
     ),
   ]
 }

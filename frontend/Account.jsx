@@ -1,4 +1,5 @@
-import React, { useState } from 'react'
+import { productImageLimit, imageTooLarge } from '../shared/product-image.js'
+import React, { useState, useRef } from 'react'
 import { Wallet, Plus, Clock3, ArrowRight } from 'lucide-react'
 import { api, useApp, cats, eq, short, code, eth, Empty, Copy } from './core'
 import WalletManager from './WalletManager'
@@ -341,6 +342,8 @@ export function Account() {
 export function Sell() {
   const { me, link, param, act, go, busy } = useApp()
   const row = me.rows.find((x) => x.id === param)
+  const reader = useRef(null)
+  const [reading, read] = useState(false)
   const [image, set] = useState(row?.image || ''),
     [err, issue] = useState('')
   if (me.admin) return <Empty>Hãy dùng tài khoản người bán để gửi hồ sơ.</Empty>
@@ -357,6 +360,7 @@ export function Sell() {
   function submit(e) {
     e.preventDefault()
     const data = Object.fromEntries(new FormData(e.currentTarget))
+    if (reading || err) return
     if (!image) return issue('Hãy chọn ảnh sản phẩm.')
     act(async () => {
       await api('listings', {
@@ -395,25 +399,41 @@ export function Sell() {
         />
       </label>
       <label>
-        Ảnh sản phẩm · JPG, PNG hoặc WebP tối đa 1,7 MB
+        Ảnh sản phẩm · JPG, PNG hoặc WebP tối đa 10 MB
         <input
           type="file"
           accept="image/jpeg,image/webp,image/png"
           onChange={(e) => {
             const f = e.target.files[0]
-            if (!f) return
-            if (f.size > 1700000 || !['image/jpeg', 'image/webp', 'image/png'].includes(f.type)) {
-              set('')
-              return issue('Ảnh phải đúng định dạng và nhỏ hơn 1,7 MB.')
-            }
+            reader.current?.abort()
+            set('')
+            read(false)
+            if (!f) return issue('Hãy chọn ảnh sản phẩm.')
+            if (f.size > productImageLimit) return issue(imageTooLarge)
+            if (!f.size || !['image/jpeg', 'image/webp', 'image/png'].includes(f.type))
+              return issue('Hãy chọn ảnh JPG, PNG hoặc WebP hợp lệ.')
             issue('')
+            read(true)
             const r = new FileReader()
-            r.onload = () => set(r.result)
+            reader.current = r
+            r.onload = () => {
+              set(r.result)
+              read(false)
+            }
+            r.onerror = () => {
+              issue('Không đọc được ảnh. Hãy chọn lại tệp.')
+              read(false)
+            }
             r.readAsDataURL(f)
           }}
         />
       </label>
-      {err && <p className="notice">{err}</p>}
+      {reading && <small role="status">Đang đọc ảnh…</small>}
+      {err && (
+        <p role="alert" className="notice">
+          {err}
+        </p>
+      )}
       {image && <img className="preview" src={image} alt="Ảnh đã chọn" />}
       <div className="row">
         {['floor', 'deposit'].map((key, i) => (
@@ -443,7 +463,7 @@ export function Sell() {
           </label>
         ))}
       </div>
-      <button className="btn primary" disabled={busy}>
+      <button className="btn primary" disabled={busy || reading || !!err}>
         Gửi xét duyệt <ArrowRight size={17} />
       </button>
     </form>
