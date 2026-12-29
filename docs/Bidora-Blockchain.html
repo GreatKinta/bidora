@@ -1,0 +1,586 @@
+<!doctype html>
+<html lang="vi">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Bidora · Phòng thực hành blockchain</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f5f5f2;
+      color: #19242d;
+      font:
+        16px/1.55 system-ui,
+        sans-serif;
+    }
+    main,
+    header {
+      max-width: 1216px;
+      padding: 0 28px;
+      margin: auto;
+    }
+    header,
+    .row,
+    nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    header {
+      padding-block: 20px;
+      border-bottom: 1px solid #d7dcdd;
+    }
+    header b {
+      font-size: 24px;
+      letter-spacing: -1px;
+    }
+    i {
+      display: inline-block;
+      padding: 4px 10px;
+      color: white;
+      background: #dd480d;
+      border-radius: 10px;
+      font-style: normal;
+    }
+    small,
+    footer {
+      color: #56636a;
+      font-size: 14px;
+    }
+    h1,
+    h2,
+    h3,
+    p {
+      margin: 0;
+    }
+    h1 {
+      letter-spacing: -1.3px;
+      font-size: clamp(25px, 3vw, 39px);
+      margin: 20px 0 8px;
+    }
+    p {
+      margin: 8px 0 14px;
+    }
+    button,
+    select {
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+      border: 1px solid #d5dadd;
+      border-radius: 10px;
+      background: white;
+      padding: 10px 16px;
+      font-weight: 600;
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: auto;
+    }
+    button:hover:not(:disabled) {
+      border-color: #dc470e;
+    }
+    select {
+      max-width: 100%;
+    }
+    .hot {
+      background: #ce4009;
+      color: white;
+      border: none;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 245px 1fr;
+      gap: 20px;
+      margin: 16px 0;
+    }
+    .card,
+    aside,
+    details {
+      background: white;
+      border: 1px solid #e1e4e4;
+      border-radius: 16px;
+      padding: 20px;
+      min-width: 0;
+    }
+    aside {
+      padding: 8px;
+      height: fit-content;
+      max-height: 635px;
+      overflow: auto;
+    }
+    aside button {
+      text-align: left;
+      width: 100%;
+      border: 0;
+      font-size: 14px;
+      padding: 10px 9px;
+      display: flex;
+      gap: 10px;
+      align-items: baseline;
+      font-weight: 500;
+    }
+    aside button span {
+      font: 13px monospace;
+      color: #a43a10;
+    }
+    aside .active {
+      color: #a63207;
+      background: #ffede3;
+      font-weight: 700;
+    }
+    section {
+      min-width: 0;
+    }
+    .dark {
+      background: #18262f;
+      color: #fff;
+      padding: 20px 24px;
+      border-radius: 16px;
+      margin: 0 0 14px;
+    }
+    .dark small {
+      color: #c3d2d9;
+    }
+    .dark h2 {
+      font-size: clamp(21px, 2.6vw, 30px);
+      line-height: 1.2;
+      margin-top: 15px;
+    }
+    .dark p {
+      color: #e2e9ed;
+    }
+    .pill,
+    code {
+      font: 600 14px monospace;
+      color: #ffd4b8;
+    }
+    .metrics,
+    .funds {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .metrics {
+      padding-top: 14px;
+      border-top: 1px solid #43515a;
+    }
+    .metrics b,
+    .funds b {
+      display: block;
+      font-size: 20px;
+    }
+    .funds {
+      grid-template-columns: repeat(5, 1fr);
+      margin: 12px 0;
+    }
+    .funds div {
+      padding: 12px;
+      border-radius: 10px;
+      background: #f2f5f5;
+    }
+    .funds div.money {
+      background: #dcf5ec;
+      color: #0d694b;
+    }
+    details {
+      margin-top: 12px;
+      padding: 14px 20px;
+    }
+    summary {
+      cursor: pointer;
+      font-weight: 650;
+    }
+    pre {
+      font: 14px/1.6 monospace;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      background: #f3f5f5;
+      padding: 12px;
+      border-radius: 8px;
+    }
+    nav {
+      margin-top: 14px;
+    }
+    footer {
+      padding: 15px 0 35px;
+    }
+    a {
+      color: #a93409;
+    }
+    #guide details {
+      line-height: 1.7;
+    }
+    #guide b {
+      color: #a83c13;
+    }
+    progress {
+      width: 100%;
+      height: 6px;
+      accent-color: #d74c17;
+    }
+    #mobile {
+      display: none;
+    }
+    button:focus-visible,
+    summary:focus-visible {
+      outline: 3px solid #008774;
+    }
+    @media (max-width: 800px) {
+      main,
+      header {
+        padding: 12px;
+      }
+      .grid {
+        display: block;
+      }
+      aside {
+        display: none;
+      }
+      #mobile {
+        display: block;
+        width: 100%;
+        margin-bottom: 10px;
+      }
+      .dark,
+      .card {
+        padding: 15px;
+      }
+      .funds {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .metrics b,
+      .funds b {
+        font-size: 16px;
+      }
+      .metrics small {
+        font-size: 12px;
+      }
+      h1 {
+        margin-top: 6px;
+      }
+      nav button {
+        padding: 8px 10px;
+        font-size: 14px;
+      }
+    }
+  </style>
+  <header>
+    <b><i>↗</i> Bidora</b><small>HARDHAT 31337　/　ETH thử nghiệm</small
+    ><a href="#guide">Giải thích cơ chế ↓</a>
+  </header>
+  <main>
+    <h1>Theo dấu ETH trong một phiên đấu giá</h1>
+    <p>
+      Chọn tình huống, bấm <strong>Tiếp theo</strong> và quan sát số dư sau từng giao dịch. Đây là
+      bản phát lại ngoại tuyến, không cần kết nối ví.
+    </p>
+    <div class="row">
+      <select id="scenario" aria-label="Tình huống"></select
+      ><small id="counter"></small>
+    </div>
+    <progress id="progress"></progress>
+    <div class="grid">
+      <aside id="list"></aside>
+      <section>
+        <select id="mobile" aria-label="Chọn bước"></select>
+        <div class="dark" aria-live="polite">
+          <div class="row"><code id="meth"></code><small id="status"></small></div>
+          <h2 id="heading"></h2>
+          <p id="note"></p>
+          <div class="metrics">
+            <div><small>Ví ký</small><b id="who"></b></div>
+            <div><small>ETH gửi vào</small><b id="value"></b></div>
+            <div><small>Đã mở / đặt</small><b id="bids"></b></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="row">
+            <h3 id="balance"></h3>
+            <strong id="locked"></strong>
+          </div>
+          <small>Số dư có thể rút từ hợp đồng, tính bằng ETH</small>
+          <div class="funds" id="funds"></div>
+          <div class="row"><small id="revenue"></small><strong id="best"></strong></div>
+        </div>
+        <nav>
+          <button id="prev">← Trước</button><button id="play">Tự chạy</button
+          ><button class="hot" id="next">Tiếp theo →</button>
+        </nav>
+        <details id="receipt">
+          <summary id="tx"></summary>
+          <pre id="facts"></pre>
+          <small
+            >Gas là phí mạng của ví ký, không nằm trong cọc hoặc phí sàn. Các số lớn trong nhật ký
+            tiền là wei. 1 ETH = 10¹⁸ wei.</small
+          >
+        </details>
+      </section>
+    </div>
+    <section id="guide">
+      <h2>Vì sao hệ thống hoạt động như vậy?</h2>
+      <details open>
+        <summary>01　Đọc số dư và biên lai</summary>
+        <p>
+          <b>ETH trong hợp đồng = ETH đang giữ + tổng quyền rút.</b> Ví dụ sau khi An xác nhận nhận
+          hàng, hợp đồng còn 4,2 ETH. Trong đó người bán được rút 3,92 ETH, quỹ được rút 0,28 ETH.
+          Không còn khoản nào bị khóa. Sau khi cả hai rút, hợp đồng còn 0 ETH.
+        </p>
+        <p>
+          Bấm dòng khối để xem mã giao dịch, địa chỉ người ký, nonce, gas và các sự kiện. Một giao
+          dịch có thể phát nhiều sự kiện như Status và Settled. Khi đối soát chỉ tính phí gas một
+          lần theo mã giao dịch. Bên ứng dụng, mở <b>Minh bạch</b> hoặc <b>Đơn hàng → Biên lai</b>.
+        </p>
+      </details>
+      <details>
+        <summary>02　Ai giữ khóa, ai được làm gì?</summary>
+        <p>
+          <b>MetaMask</b> ký thông điệp liên kết có địa chỉ, tài khoản, tên miền và mã ngẫu nhiên
+          dùng một lần trong 5 phút. Bước này không chuyển ETH. <b>Hardhat tích hợp</b> dùng máy chủ
+          ký bằng ví demo sau khi người dùng xác nhận. Không dùng tiền thật. Chuyển cách ký không
+          chuyển số dư.
+        </p>
+        <p>
+          Backend kiểm tra email, hồ sơ CCCD mô phỏng, ví và lịch sử vi phạm. Ví dịch vụ gọi
+          permissions để cập nhật verified, buyLock và sellLock. Đổi ví chỉ thực hiện sau khi xử lý
+          nghĩa vụ đang mở. Quyền rút cũ vẫn gắn với địa chỉ cũ.
+        </p>
+        <p>
+          Admin duyệt và ký create. Dịch vụ registrar xác nhận sao lưu và thông tin giao hàng,
+          chuyển tiếp quyết định kiểm duyệt. Treasury là ví quỹ, khác ví Admin và dịch vụ. Nút rút
+          gọi withdraw bằng ví có quyền.
+        </p>
+        <p>
+          Bidora so địa chỉ, chain ID, mã khối và nonce trước khi gửi. Nonce giao dịch là số thứ tự
+          giao dịch từ một ví, khác mã thử thách đăng nhập và khác salt của giá.
+        </p>
+      </details>
+      <details>
+        <summary>03　Cam kết khác mã hóa như thế nào?</summary>
+        <pre>
+digest = keccak256(abi.encode(
+  chainId, contract, lotId, wallet, priceWei, salt
+))</pre>
+        <p>
+          <b>Cam kết</b> là mã băm dùng đối chiếu. Salt ngẫu nhiên 32 byte được tạo riêng mỗi lần.
+          Trước hạn, người khác thấy ví, thời điểm, số lần sửa và cọc, không thấy giá từ biểu mẫu.
+          Khi reveal, giá và salt xuất hiện trong dữ liệu giao dịch. Hợp đồng tính lại digest, kiểm
+          tra đúng ví, đúng phiên, đúng hạn và giá sàn.
+        </p>
+        <p>
+          <b>Bản sao</b> giúp khôi phục giá và salt. Trình duyệt dùng PBKDF2-SHA256 với 600.000 vòng
+          và AES-256-GCM. Khóa phiên chỉ nằm trong bộ nhớ tab. Máy chủ lưu bản mã theo cam kết và
+          cấp chữ ký cho ví, phiên, hợp đồng và mạng. Chữ ký không chứng minh người dùng còn nhớ mật
+          khẩu. JSON tùy chọn chứa dữ liệu rõ nên cần giữ kín.
+        </p>
+        <p>
+          Khi sửa, hợp đồng so cam kết cũ trước khi thay thế. Chỉ mã đã xác nhận mới được mở. Bản
+          sao nháp của một giao dịch bị hủy không thay thế giá cũ. Cấp quyền cập nhật không thu cọc
+          lần hai. Nếu bằng giá, thứ tự của lần cam kết cuối quyết định.
+        </p>
+      </details>
+      <details>
+        <summary>04　Mốc thời gian, chốt và bỏ cọc</summary>
+        <p>
+          Trước bidEnd được đặt hoặc sửa. Từ bidEnd đến trước revealEnd được mở. Từ revealEnd, bất
+          kỳ ví nào cũng có thể gọi finalize. Nếu chưa có ai mở hợp lệ thì không có người thắng,
+          tiền cọc chưa mở được thu khi chốt. Nếu có người thắng thì áp dụng
+          <b>đấu giá giá thứ nhất</b>. Họ trả đúng mức của mình trừ phần đã cọc.
+        </p>
+        <p>
+          payEnd đã được ấn định khi tạo phiên. Chốt muộn không đặt lại đồng hồ. Hết hạn, dịch vụ
+          gọi finalize để xử lý bỏ cọc. Quỹ nhận toàn bộ khoản phạt. Admin có thể mở lại bằng hồ sơ
+          cũ, không tự chọn người xếp thứ hai.
+        </p>
+        <p>
+          Nhắc hạn qua email, đếm vi phạm 90 ngày và tính điểm uy tín là công việc của backend. Hai
+          lần vi phạm mua trong cửa sổ này có thể khóa 7 ngày, ba lần 30 ngày, bốn lần khóa dài hạn.
+          Quyền trên chuỗi được cập nhật qua permissions. Các lệnh rút, mở giá và xử lý nghĩa vụ
+          đang có khác với quyền đặt giá mới.
+        </p>
+      </details>
+      <details>
+        <summary>05　Giao hàng, hoàn tiền và trường hợp đặc biệt</summary>
+        <p>
+          Người thắng nhập địa chỉ trong Đơn hàng. Backend kiểm tra và cấp chữ ký để trả tiền. Hợp
+          đồng giữ toàn bộ giá trúng. Người bán có 72 giờ nhập vận đơn. Admin mô phỏng vận chuyển,
+          quá 7 ngày cần tra soát. Thất lạc đã xác minh thì hoàn đủ. Nếu đã nhập mã nhưng chưa bàn
+          giao thì cần kiểm tra riêng.
+        </p>
+        <p>
+          Sau giao thành công, người mua xác nhận hoặc khiếu nại trước hạn 48 giờ. Dịch vụ có thể
+          đóng băng để phân xử. Bác khiếu nại sau giao thì phân bổ tiền. Nếu hoàn một phần, người
+          mua giữ hàng. Nếu hoàn đủ sau giao, thông thường phải gửi trả trong 72 giờ, có thể gia hạn
+          48 giờ một lần. Admin xác minh nhận lại, từ chối nhận hoặc thất lạc. Hết hạn trả không tự
+          động hoàn.
+        </p>
+        <p>
+          <b>Phí sàn = (giá trúng − tiền hoàn) / 50</b>, lấy phần nguyên theo wei. Phí trừ vào phần
+          người bán. Hoàn đủ thì phí bằng 0. Hủy trước thanh toán hoàn cọc. Hàng giả đã xác nhận có
+          thể miễn cọc chưa mở đang chờ thu. Sau khi phân bổ, tố cáo và bồi thường không tự đảo giao
+          dịch đã kết thúc.
+        </p>
+      </details>
+      <details>
+        <summary>06　Blockchain chứng minh được gì, còn phải tin ai?</summary>
+        <p>
+          Trên chuỗi có địa chỉ, mã băm điều khoản, mốc hạn, cọc, cam kết, giá đã mở, trạng thái
+          đơn, quyền rút và sự kiện. Ngoài chuỗi có ảnh, mô tả, OTP, CCCD mô phỏng, địa chỉ nhận,
+          vận đơn, bằng chứng, đánh giá và email. Mã băm hồ sơ cho phép đối chiếu nội dung ban đầu,
+          không xác minh hàng thật hay việc giao hàng thực tế.
+        </p>
+        <p>
+          Giá kín hạn chế bám giá. KYC và cọc tăng chi phí gian lận nhưng không loại trừ nhiều danh
+          tính giả, thỏa thuận ngoài sàn hoặc người cố ý bỏ mở giá. Backend cấp quyền và chuyển kết
+          quả phân xử. Các khoản phạt có thể nhỏ hơn lợi ích gian lận.
+        </p>
+        <p>
+          Hợp đồng không tự thức dậy khi đồng hồ hết hạn. Worker phải gửi giao dịch. Bản Docker lưu
+          nhật ký Hardhat và phát lại khi khởi động. Nút tua riêng điều chỉnh hạn của một phiên bằng
+          cơ chế thử nghiệm đặc quyền của node. Người vận hành có thể can thiệp mạng cục bộ. Đây
+          không phải môi trường Ethereum công khai.
+        </p>
+      </details>
+    </section>
+    <footer>
+      Phiên bản hợp đồng V2 · Mỗi tình huống triển khai hợp đồng riêng và cấp quyền cho ví mẫu trước
+      bước đầu tiên. Dữ liệu lấy từ Hardhat chạy trong bộ nhớ. Script mô phỏng máy chủ, ảnh, điều
+      khoản và vận chuyển bằng dữ liệu mẫu. Các mã giao dịch này thuộc lần chạy riêng, không tra
+      được trên Etherscan hoặc mạng Bidora đang sử dụng.
+    </footer>
+  </main>
+  <script>
+    const runs = [{"title":"Mua thành công","address":"0x8464135c8F25Da09e49BC8782676a84730C318bC","steps":[{"n":1,"headline":"Admin mở phiên bán laptop","note":"Giá khởi điểm 1 ETH, cọc chung 0,2 ETH. Admin ký sau khi duyệt. Hợp đồng lưu địa chỉ người bán, ba hạn và mã băm điều khoản. Cả ba giai đoạn demo dài 10 phút.","method":"create","actor":"Admin","sender":"0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266","events":[{"name":"Created","fields":{"id":"1","product":"0xa6546e76b56cc732ed3bdf7d875bdbbd74a015fac4f16da882472837ceb335a3","request":"0x4ce2c460d532d1d5570a8c2d0a3772d3fea7768e63e70f122d2c596e092ba146","seller":"0x90F79bf6EB2c4f870365E785982E1f101E93b906","terms":"0xfe12258a749c9712cb4d6d33c41eeec60c1c825b9f57f7285f1e970a47cd4b56"}}],"hash":"0x5fde6b97333ddb702af1ea32e5f06d5e0a471efe53ec6a2684439956d9561a44","block":6,"gas":"0.000372170112795785","gasUsed":"254305","nonce":0,"value":"0","stage":"Đang đấu giá","held":"0","locked":"0","credit":["0","0","0","0","0"],"best":"0","bids":0,"opened":0,"fees":"0","penalties":"0"},{"n":1,"headline":"An nộp cọc và giấu giá","note":"Trước khi ký, bản sao được mã hóa rồi giải mã thử. Trên chuỗi chỉ có cam kết, chữ ký xác nhận và khoản cọc như nhau. Số ETH gửi lúc này không tiết lộ giá đặt.","method":"commit","actor":"An","sender":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65","events":[{"name":"Committed","fields":{"id":"1","wallet":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65"}}],"hash":"0x1b76a0df117d538db3ec15e94e500e80fae909cab59760a5c07066350eb1baa6","block":7,"gas":"0.00016325132636421","gasUsed":"116067","nonce":0,"value":"0.2","stage":"Đang đấu giá","held":"0.2","locked":"0.2","credit":["0","0","0","0","0"],"best":"0","bids":1,"opened":0,"fees":"0","penalties":"0","digest":"0x318af4b740c2fe57eef3211ef30f3af50c0f075c8d6c7772a9d8f0085ab37e68"},{"n":1,"headline":"Bình nộp cọc và giấu giá","note":"Trước khi ký, bản sao được mã hóa rồi giải mã thử. Trên chuỗi chỉ có cam kết, chữ ký xác nhận và khoản cọc như nhau. Số ETH gửi lúc này không tiết lộ giá đặt.","method":"commit","actor":"Bình","sender":"0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc","events":[{"name":"Committed","fields":{"id":"1","wallet":"0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc"}}],"hash":"0xe657210df3f2118778257ebd9210bacb6b1e45a7a5739723f0608d6ff71e248e","block":8,"gas":"0.000134209544963868","gasUsed":"98967","nonce":0,"value":"0.2","stage":"Đang đấu giá","held":"0.4","locked":"0.4","credit":["0","0","0","0","0"],"best":"0","bids":2,"opened":0,"fees":"0","penalties":"0","digest":"0x0a11df08143295e396cfe300bb06a6a98b7701ddd98fd3c0feb1c0706ac01466"},{"n":1,"headline":"An thay cam kết, không cọc lại","note":"Ví ký mã băm mới. Số người đặt giữ nguyên. Thứ tự ưu tiên đổi theo lần cập nhật. Tệp của cam kết trước không còn mở được giá.","method":"updateBid","actor":"An","sender":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65","events":[{"name":"BidUpdated","fields":{"id":"1","wallet":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65","previous":"0x318af4b740c2fe57eef3211ef30f3af50c0f075c8d6c7772a9d8f0085ab37e68","digest":"0x78f47fa33eda650a9478c9db176e79adbc343463a9aaaa249c3b9a0e4c4918cf"}}],"hash":"0xd8f6dc7b803f3d7babe852a4f29e97fa3ae547de0b44f6172c055198689565d6","block":9,"gas":"0.000105493895622488","gasUsed":"80414","nonce":1,"value":"0","stage":"Đang đấu giá","held":"0.4","locked":"0.4","credit":["0","0","0","0","0"],"best":"0","bids":2,"opened":0,"fees":"0","penalties":"0","digest":"0x78f47fa33eda650a9478c9db176e79adbc343463a9aaaa249c3b9a0e4c4918cf"},{"n":1,"headline":"Chi nộp cọc và giấu giá","note":"Trước khi ký, bản sao được mã hóa rồi giải mã thử. Trên chuỗi chỉ có cam kết, chữ ký xác nhận và khoản cọc như nhau. Số ETH gửi lúc này không tiết lộ giá đặt.","method":"commit","actor":"Chi","sender":"0x976EA74026E726554dB657fA54763abd0C3a0aa9","events":[{"name":"Committed","fields":{"id":"1","wallet":"0x976EA74026E726554dB657fA54763abd0C3a0aa9"}}],"hash":"0x3f00fe2077054458e12ca57f251c150453c343827a15b12d021b6a486a76567b","block":10,"gas":"0.000126010967124795","gasUsed":"98979","nonce":0,"value":"0.2","stage":"Đang đấu giá","held":"0.6","locked":"0.6","credit":["0","0","0","0","0"],"best":"0","bids":3,"opened":0,"fees":"0","penalties":"0","digest":"0x327034e1882ece37e74af8121b3f2add1f9ff10558fed6adf8a71e84ef2dfd69"},{"n":1,"headline":"An mở giá 4 ETH","note":"Ví công khai giá và salt. Hợp đồng băm lại dữ liệu, kiểm tra giá sàn và so với cam kết hiện hành. Không nộp thêm ETH.","method":"reveal","actor":"An","sender":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65","events":[{"name":"Revealed","fields":{"id":"1","wallet":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65","price":"4000000000000000000"}}],"hash":"0x12cc52fdfdf14531cc32661227d5e18ba1572281f016c6b916fc0f4ff72cff9b","block":11,"gas":"0.000186992025833382","gasUsed":"150898","nonce":2,"value":"0","stage":"Đang đấu giá","held":"0.6","locked":"0.6","credit":["0","0","0","0","0"],"best":"4","leader":"An","bids":3,"opened":1,"fees":"0","penalties":"0","digest":"0x78f47fa33eda650a9478c9db176e79adbc343463a9aaaa249c3b9a0e4c4918cf"},{"n":1,"headline":"Bình mở giá 3 ETH","note":"Ví công khai giá và salt. Hợp đồng băm lại dữ liệu, kiểm tra giá sàn và so với cam kết hiện hành. Không nộp thêm ETH.","method":"reveal","actor":"Bình","sender":"0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc","events":[{"name":"Revealed","fields":{"id":"1","wallet":"0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc","price":"3000000000000000000"}}],"hash":"0x81a541b94c7bdb12e96ec225b86526024190c7cd2cae678e837c820e19842183","block":12,"gas":"0.00008401251004413","gasUsed":"69455","nonce":1,"value":"0","stage":"Đang đấu giá","held":"0.6","locked":"0.6","credit":["0","0","0","0","0"],"best":"4","leader":"An","bids":3,"opened":2,"fees":"0","penalties":"0","digest":"0x0a11df08143295e396cfe300bb06a6a98b7701ddd98fd3c0feb1c0706ac01466"},{"n":1,"headline":"Chốt kết quả đấu giá","note":"Giá hợp lệ cao nhất thắng và phải trả đúng giá đã mở. Người thắng chuyển sang Đơn hàng. Chốt là thao tác công khai, ví khác cũng có thể gọi. Chi không mở. Cọc của Chi đang chờ xử lý, chưa vào số dư quỹ.","method":"finalize","actor":"Admin","sender":"0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266","events":[{"name":"Finalized","fields":{"id":"1","winner":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65","best":"4000000000000000000","forfeited":"200000000000000000"}}],"hash":"0x7e725d0f7aeed40c186bc59f9848423599adc4394d130a2d6f383b820838da4b","block":13,"gas":"0.000077434036307901","gasUsed":"65427","nonce":1,"value":"0","stage":"Chờ thanh toán","held":"0.6","locked":"0.6","credit":["0","0","0","0","0"],"best":"4","leader":"An","bids":3,"opened":2,"fees":"0","penalties":"0"},{"n":1,"headline":"Bình nhận lại quyền rút cọc","note":"Bình mở đúng nhưng thua. 0,2 ETH chuyển từ khoản đang giữ sang số dư có thể rút. Tổng ETH trong hợp đồng chưa giảm.","method":"refund","actor":"Bình","sender":"0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc","events":[{"name":"Refunded","fields":{"id":"1","wallet":"0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc","amount":"200000000000000000"}}],"hash":"0xbf0ed5ac0d2781825be19c6797ca4232381fbd045bb8ea1ca20b2c4ebee8889e","block":14,"gas":"0.000069625613021268","gasUsed":"59987","nonce":2,"value":"0","stage":"Chờ thanh toán","held":"0.6","locked":"0.4","credit":["0","0","0","0.2","0"],"best":"4","leader":"An","bids":3,"opened":2,"fees":"0","penalties":"0"},{"n":1,"headline":"Bình rút ETH về ví","note":"Hợp đồng xóa số dư có thể rút trước khi chuyển ETH. Một lần rút lấy toàn bộ số dư của địa chỉ trong hợp đồng. Ví thực nhận còn chịu phí gas.","method":"withdraw","actor":"Bình","sender":"0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc","events":[{"name":"Withdrawn","fields":{"wallet":"0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc","amount":"200000000000000000"}}],"hash":"0x20e58488fd2c496c9539e91a4ced3cbfc2935f046d44f164a3d2806d8c4bb721","block":15,"gas":"0.000034314892662953","gasUsed":"30083","nonce":3,"value":"0","stage":"Chờ thanh toán","held":"0.4","locked":"0.4","credit":["0","0","0","0","0"],"best":"4","leader":"An","bids":3,"opened":2,"fees":"0","penalties":"0"},{"n":1,"headline":"An trả thêm 3.8 ETH","note":"Ứng dụng lưu địa chỉ giao hàng riêng và cấp chữ ký thanh toán. Cọc của An được trừ vào giá trúng. Tiền vào hợp đồng, người bán chưa thể rút.","method":"pay","actor":"An","sender":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65","events":[{"name":"Status","fields":{"id":"1","stage":"1","due":"1798810717","record":"0x0000000000000000000000000000000000000000000000000000000000000000"}},{"name":"Paid","fields":{"id":"1","wallet":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65","price":"4000000000000000000"}}],"hash":"0xc42d267dc1ce32fe43d403b9a551e68811f3c910c137a154259f2575dae7b197","block":16,"gas":"0.000127644270396571","gasUsed":"113651","nonce":3,"value":"3.8","stage":"Chờ gửi","held":"4.2","locked":"4.2","credit":["0","0","0","0","0"],"best":"4","leader":"An","bids":3,"opened":2,"fees":"0","penalties":"0"},{"n":1,"headline":"Người bán khai vận đơn","note":"Dịch vụ ghi dấu hồ sơ lên chuỗi. Có mã vận đơn chưa có nghĩa là đơn vị vận chuyển đã nhận hàng.","method":"shipping","actor":"Dịch vụ","sender":"0x70997970C51812dc3A010C7d01b50e0d17dc79C8","events":[{"name":"Moderated","fields":{"id":"1","action":"1","record":"0x2bcd254d2b074b7110a2f1b13fe1a8baaa15522db7d7658aa18cf510a52f573f"}}],"hash":"0x74ca5ebfdc701a3410693e6f2bffd60a01173673ecdf45f7ff38590080c03ca7","block":17,"gas":"0.000056926919370045","gasUsed":"51385","nonce":5,"value":"0","stage":"Chờ gửi","held":"4.2","locked":"4.2","credit":["0","0","0","0","0"],"best":"4","leader":"An","bids":3,"opened":2,"fees":"0","penalties":"0"},{"n":1,"headline":"Admin xác nhận bàn giao","note":"Admin mô phỏng bên vận chuyển. Quá 7 ngày cần tra soát, không mặc định đã giao.","method":"shipping","actor":"Dịch vụ","sender":"0x70997970C51812dc3A010C7d01b50e0d17dc79C8","events":[{"name":"Status","fields":{"id":"1","stage":"2","due":"1799156319","record":"0x2bcd254d2b074b7110a2f1b13fe1a8baaa15522db7d7658aa18cf510a52f573f"}},{"name":"Moderated","fields":{"id":"1","action":"2","record":"0x2bcd254d2b074b7110a2f1b13fe1a8baaa15522db7d7658aa18cf510a52f573f"}}],"hash":"0x292534cf80fa41525a6ed2352d1947dce5d71709eaf0bf98cfc0d71fa7abf371","block":18,"gas":"0.00004861394699312","gasUsed":"44420","nonce":6,"value":"0","stage":"Đang giao","held":"4.2","locked":"4.2","credit":["0","0","0","0","0"],"best":"4","leader":"An","bids":3,"opened":2,"fees":"0","penalties":"0"},{"n":1,"headline":"Giao thành công, bắt đầu 48 giờ","note":"Người mua có thể xác nhận hoặc khiếu nại. Hợp đồng dựa trên xác nhận của dịch vụ, không quan sát được kiện hàng.","method":"shipping","actor":"Dịch vụ","sender":"0x70997970C51812dc3A010C7d01b50e0d17dc79C8","events":[{"name":"Status","fields":{"id":"1","stage":"3","due":"1798724320","record":"0x2bcd254d2b074b7110a2f1b13fe1a8baaa15522db7d7658aa18cf510a52f573f"}},{"name":"Moderated","fields":{"id":"1","action":"3","record":"0x2bcd254d2b074b7110a2f1b13fe1a8baaa15522db7d7658aa18cf510a52f573f"}}],"hash":"0x224b27374c1db69fa590d752da2e26f97148364e389c369a73904634d8f2f6cf","block":19,"gas":"0.00004560116404428","gasUsed":"42120","nonce":7,"value":"0","stage":"Đã giao","held":"4.2","locked":"4.2","credit":["0","0","0","0","0"],"best":"4","leader":"An","bids":3,"opened":2,"fees":"0","penalties":"0"},{"n":1,"headline":"An xác nhận đã nhận hàng","note":"4 ETH tiền mua được chia thành 3,92 cho người bán và 0,08 phí sàn. Quỹ nhận thêm 0,2 cọc của Chi. Tổng quỹ được rút là 0,28 ETH.","method":"receiveGoods","actor":"An","sender":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65","events":[{"name":"Status","fields":{"id":"1","stage":"7","due":"0","record":"0x0000000000000000000000000000000000000000000000000000000000000000"}},{"name":"Settled","fields":{"id":"1","refund":"0","sellerNet":"3920000000000000000","fee":"80000000000000000","fault":"0"}}],"hash":"0x47e9ffd5533e0744f134e46c34034444d248ac25fd1dececc2cd55b90f485462","block":20,"gas":"0.000182934830186927","gasUsed":"170593","nonce":4,"value":"0","stage":"Đã phân bổ","held":"4.2","locked":"0","credit":["0.28","3.92","0","0","0"],"best":"4","leader":"An","bids":3,"opened":2,"fees":"0.08","penalties":"0.2"},{"n":1,"headline":"Người bán rút ETH về ví","note":"Hợp đồng xóa số dư có thể rút trước khi chuyển ETH. Một lần rút lấy toàn bộ số dư của địa chỉ trong hợp đồng. Ví thực nhận còn chịu phí gas.","method":"withdraw","actor":"Người bán","sender":"0x90F79bf6EB2c4f870365E785982E1f101E93b906","events":[{"name":"Withdrawn","fields":{"wallet":"0x90F79bf6EB2c4f870365E785982E1f101E93b906","amount":"3920000000000000000"}}],"hash":"0xc3bfd35768282f41d553ea9100fad87d22eb52b66fa56f19bcef2866a0319280","block":21,"gas":"0.000031990447451114","gasUsed":"30083","nonce":0,"value":"0","stage":"Đã phân bổ","held":"0.28","locked":"0","credit":["0.28","0","0","0","0"],"best":"4","leader":"An","bids":3,"opened":2,"fees":"0.08","penalties":"0.2"},{"n":1,"headline":"Quỹ rút ETH về ví","note":"Hợp đồng xóa số dư có thể rút trước khi chuyển ETH. Một lần rút lấy toàn bộ số dư của địa chỉ trong hợp đồng. Ví thực nhận còn chịu phí gas.","method":"withdraw","actor":"Quỹ","sender":"0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC","events":[{"name":"Withdrawn","fields":{"wallet":"0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC","amount":"280000000000000000"}}],"hash":"0x8c354633fe4f8323ee9009ce949ec152e988f24bac88500c944b1bc5c9c20b82","block":22,"gas":"0.000031752494711572","gasUsed":"30083","nonce":0,"value":"0","stage":"Đã phân bổ","held":"0","locked":"0","credit":["0","0","0","0","0"],"best":"4","leader":"An","bids":3,"opened":2,"fees":"0.08","penalties":"0.2"}]},{"title":"Bỏ cọc & đấu lại","address":"0x05Aa229Aec102f78CE0E852A812a388F076Aa555","steps":[{"n":1,"headline":"Admin mở phiên bán laptop","note":"Giá khởi điểm 1 ETH, cọc chung 0,2 ETH. Admin ký sau khi duyệt. Hợp đồng lưu địa chỉ người bán, ba hạn và mã băm điều khoản. Cả ba giai đoạn demo dài 10 phút.","method":"create","actor":"Admin","sender":"0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266","events":[{"name":"Created","fields":{"id":"1","product":"0xa6546e76b56cc732ed3bdf7d875bdbbd74a015fac4f16da882472837ceb335a3","request":"0x4ce2c460d532d1d5570a8c2d0a3772d3fea7768e63e70f122d2c596e092ba146","seller":"0x90F79bf6EB2c4f870365E785982E1f101E93b906","terms":"0xfe12258a749c9712cb4d6d33c41eeec60c1c825b9f57f7285f1e970a47cd4b56"}}],"hash":"0xbdc4d28fc2e22e1ac65f6d788379b2e330ab46031d6af65d5f46905c24c27f54","block":28,"gas":"0.00026084795027736","gasUsed":"254305","nonce":2,"value":"0","stage":"Đang đấu giá","held":"0","locked":"0","credit":["0","0","0","0","0"],"best":"0","bids":0,"opened":0,"fees":"0","penalties":"0"},{"n":1,"headline":"An nộp cọc và giấu giá","note":"Trước khi ký, bản sao được mã hóa rồi giải mã thử. Trên chuỗi chỉ có cam kết, chữ ký xác nhận và khoản cọc như nhau. Số ETH gửi lúc này không tiết lộ giá đặt.","method":"commit","actor":"An","sender":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65","events":[{"name":"Committed","fields":{"id":"1","wallet":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65"}}],"hash":"0x0a5f485ac8e7ec03bf026870e0b92e396652a116d4f14cb2d2c91960e23d5b4f","block":29,"gas":"0.000118686305229261","gasUsed":"116067","nonce":5,"value":"0.2","stage":"Đang đấu giá","held":"0.2","locked":"0.2","credit":["0","0","0","0","0"],"best":"0","bids":1,"opened":0,"fees":"0","penalties":"0","digest":"0x7b67e46bad29d33dba03fb71c5b5de5268b95212492136834044981d43bc30e6"},{"n":1,"headline":"Chi nộp cọc và giấu giá","note":"Trước khi ký, bản sao được mã hóa rồi giải mã thử. Trên chuỗi chỉ có cam kết, chữ ký xác nhận và khoản cọc như nhau. Số ETH gửi lúc này không tiết lộ giá đặt.","method":"commit","actor":"Chi","sender":"0x976EA74026E726554dB657fA54763abd0C3a0aa9","events":[{"name":"Committed","fields":{"id":"1","wallet":"0x976EA74026E726554dB657fA54763abd0C3a0aa9"}}],"hash":"0xd4e79f94c85898491a6617bb2e48d807130ad6e3da6e836cfc9be72b0fc3ff86","block":30,"gas":"0.000100911153621915","gasUsed":"98955","nonce":1,"value":"0.2","stage":"Đang đấu giá","held":"0.4","locked":"0.4","credit":["0","0","0","0","0"],"best":"0","bids":2,"opened":0,"fees":"0","penalties":"0","digest":"0x58e1f6b12bb04a516c00d322d40c464a8935d61c76982a2b668e86bffe583aad"},{"n":1,"headline":"An mở giá 3 ETH","note":"Ví công khai giá và salt. Hợp đồng băm lại dữ liệu, kiểm tra giá sàn và so với cam kết hiện hành. Không nộp thêm ETH.","method":"reveal","actor":"An","sender":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65","events":[{"name":"Revealed","fields":{"id":"1","wallet":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65","price":"3000000000000000000"}}],"hash":"0x5bd6f2e8b2debedff5ce63d7fd7cb72c675997d5b979494c957dfd5ebc6e32eb","block":31,"gas":"0.000153510557584098","gasUsed":"150898","nonce":6,"value":"0","stage":"Đang đấu giá","held":"0.4","locked":"0.4","credit":["0","0","0","0","0"],"best":"3","leader":"An","bids":2,"opened":1,"fees":"0","penalties":"0","digest":"0x7b67e46bad29d33dba03fb71c5b5de5268b95212492136834044981d43bc30e6"},{"n":1,"headline":"Chốt kết quả đấu giá","note":"Giá hợp lệ cao nhất thắng và phải trả đúng giá đã mở. Người thắng chuyển sang Đơn hàng. Chốt là thao tác công khai, ví khác cũng có thể gọi. Chi không mở. Cọc của Chi đang chờ xử lý, chưa vào số dư quỹ.","method":"finalize","actor":"Admin","sender":"0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266","events":[{"name":"Finalized","fields":{"id":"1","winner":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65","best":"3000000000000000000","forfeited":"200000000000000000"}}],"hash":"0x5d2285b9eec8a6699070322b77fa10df0aa0fb959d2d96595a2d5c252af78e2e","block":32,"gas":"0.000066419592886146","gasUsed":"65427","nonce":3,"value":"0","stage":"Chờ thanh toán","held":"0.4","locked":"0.4","credit":["0","0","0","0","0"],"best":"3","leader":"An","bids":2,"opened":1,"fees":"0","penalties":"0"},{"n":1,"headline":"An không thanh toán","note":"An bỏ thanh toán, Chi không mở giá. Mỗi người mất 0,2 ETH. Quỹ được ghi có 0,4 ETH. Không tự đẩy người đứng thứ hai lên.","method":"finalize","actor":"Dịch vụ","sender":"0x70997970C51812dc3A010C7d01b50e0d17dc79C8","events":[{"name":"Defaulted","fields":{"id":"1","wallet":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65","fee":"200000000000000000"}}],"hash":"0x6c8a93fd93a0254c0d214cb3fd7a12a4180f006e01aa28821f022450595b65cb","block":33,"gas":"0.000117324986563365","gasUsed":"115787","nonce":13,"value":"0","stage":"Không bán được","held":"0.4","locked":"0","credit":["0.4","0","0","0","0"],"best":"3","leader":"An","bids":2,"opened":1,"fees":"0","penalties":"0.4"},{"n":2,"headline":"Mở lại với mã phiên mới","note":"Cùng sản phẩm, cùng người bán, mã yêu cầu mới. Hợp đồng kiểm tra lần trước đã thất bại. Cọc cũ không được dùng lại.","method":"create","actor":"Admin","sender":"0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266","events":[{"name":"Created","fields":{"id":"2","product":"0xa6546e76b56cc732ed3bdf7d875bdbbd74a015fac4f16da882472837ceb335a3","request":"0xc839afb3e567aa7f1d051dd1205f6e236b1d015c585c9b1558979d527dcc6da2","seller":"0x90F79bf6EB2c4f870365E785982E1f101E93b906","terms":"0x3772fa1c6496d04cd18943166fa41807766a7ada2de2195e316eefc26f0408e2"}}],"hash":"0xd1b07c1bbcd24fbbf0f8cef3d280d7be1d49f5f40a9661d3e88f20c1007c8aa2","block":34,"gas":"0.00022719003199695","gasUsed":"224577","nonce":4,"value":"0","stage":"Đang đấu giá","held":"0.4","locked":"0","credit":["0.4","0","0","0","0"],"best":"0","bids":0,"opened":0,"fees":"0","penalties":"0.4"}]},{"title":"Hoàn một phần","address":"0x73eccD6288e117cAcA738BDAD4FEC51312166C1A","steps":[{"n":1,"headline":"Admin mở phiên bán laptop","note":"Giá khởi điểm 1 ETH, cọc chung 0,2 ETH. Admin ký sau khi duyệt. Hợp đồng lưu địa chỉ người bán, ba hạn và mã băm điều khoản. Cả ba giai đoạn demo dài 10 phút.","method":"create","actor":"Admin","sender":"0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266","events":[{"name":"Created","fields":{"id":"1","product":"0xa6546e76b56cc732ed3bdf7d875bdbbd74a015fac4f16da882472837ceb335a3","request":"0x4ce2c460d532d1d5570a8c2d0a3772d3fea7768e63e70f122d2c596e092ba146","seller":"0x90F79bf6EB2c4f870365E785982E1f101E93b906","terms":"0xfe12258a749c9712cb4d6d33c41eeec60c1c825b9f57f7285f1e970a47cd4b56"}}],"hash":"0x81612c43fa4d70c9963e04a6681fcd997c007bd6c50cce01b4a76a580426cbc4","block":40,"gas":"0.0002556793354254","gasUsed":"254305","nonce":5,"value":"0","stage":"Đang đấu giá","held":"0","locked":"0","credit":["0","0","0","0","0"],"best":"0","bids":0,"opened":0,"fees":"0","penalties":"0"},{"n":1,"headline":"An nộp cọc và giấu giá","note":"Trước khi ký, bản sao được mã hóa rồi giải mã thử. Trên chuỗi chỉ có cam kết, chữ ký xác nhận và khoản cọc như nhau. Số ETH gửi lúc này không tiết lộ giá đặt.","method":"commit","actor":"An","sender":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65","events":[{"name":"Committed","fields":{"id":"1","wallet":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65"}}],"hash":"0x70a8989b290e4acdb94159065f8f16c96cda03b3cbd18b1d0fe7976840a20ea8","block":41,"gas":"0.000116629237443642","gasUsed":"116079","nonce":7,"value":"0.2","stage":"Đang đấu giá","held":"0.2","locked":"0.2","credit":["0","0","0","0","0"],"best":"0","bids":1,"opened":0,"fees":"0","penalties":"0","digest":"0x58ea1e82532cc03521be7bed715d7c99b559df9dc8b526b611df1125b7466495"},{"n":1,"headline":"An mở giá 3 ETH","note":"Ví công khai giá và salt. Hợp đồng băm lại dữ liệu, kiểm tra giá sàn và so với cam kết hiện hành. Không nộp thêm ETH.","method":"reveal","actor":"An","sender":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65","events":[{"name":"Revealed","fields":{"id":"1","wallet":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65","price":"3000000000000000000"}}],"hash":"0xcb76e91bbff34766df60d04d6a7ef6a717408feccd8fc729e9e792b72d29fe03","block":42,"gas":"0.000151512517751474","gasUsed":"150886","nonce":8,"value":"0","stage":"Đang đấu giá","held":"0.2","locked":"0.2","credit":["0","0","0","0","0"],"best":"3","leader":"An","bids":1,"opened":1,"fees":"0","penalties":"0","digest":"0x58ea1e82532cc03521be7bed715d7c99b559df9dc8b526b611df1125b7466495"},{"n":1,"headline":"Chốt kết quả đấu giá","note":"Giá hợp lệ cao nhất thắng và phải trả đúng giá đã mở. Người thắng chuyển sang Đơn hàng. Chốt là thao tác công khai, ví khác cũng có thể gọi.","method":"finalize","actor":"Admin","sender":"0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266","events":[{"name":"Finalized","fields":{"id":"1","winner":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65","best":"3000000000000000000","forfeited":"0"}}],"hash":"0x3d1acd1a4358225ef0b3bbbafe830b23220291b2474fa2c6ab656c46d5e2e89b","block":43,"gas":"0.000065665052737296","gasUsed":"65427","nonce":6,"value":"0","stage":"Chờ thanh toán","held":"0.2","locked":"0.2","credit":["0","0","0","0","0"],"best":"3","leader":"An","bids":1,"opened":1,"fees":"0","penalties":"0"},{"n":1,"headline":"An trả thêm 2.8 ETH","note":"Ứng dụng lưu địa chỉ giao hàng riêng và cấp chữ ký thanh toán. Cọc của An được trừ vào giá trúng. Tiền vào hợp đồng, người bán chưa thể rút.","method":"pay","actor":"An","sender":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65","events":[{"name":"Status","fields":{"id":"1","stage":"1","due":"1798813737","record":"0x0000000000000000000000000000000000000000000000000000000000000000"}},{"name":"Paid","fields":{"id":"1","wallet":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65","price":"3000000000000000000"}}],"hash":"0x789eadd81ef095bb4523ec6dbc87b7be2e9a272e9c16a1006be28aab79864dd8","block":44,"gas":"0.00011403712603555","gasUsed":"113675","nonce":9,"value":"2.8","stage":"Chờ gửi","held":"3","locked":"3","credit":["0","0","0","0","0"],"best":"3","leader":"An","bids":1,"opened":1,"fees":"0","penalties":"0"},{"n":1,"headline":"Người bán khai vận đơn","note":"Dịch vụ ghi dấu hồ sơ lên chuỗi. Có mã vận đơn chưa có nghĩa là đơn vị vận chuyển đã nhận hàng.","method":"shipping","actor":"Dịch vụ","sender":"0x70997970C51812dc3A010C7d01b50e0d17dc79C8","events":[{"name":"Moderated","fields":{"id":"1","action":"1","record":"0x2bcd254d2b074b7110a2f1b13fe1a8baaa15522db7d7658aa18cf510a52f573f"}}],"hash":"0x8a2fc4c1963f57db71156dcf7641114c0c593724aafad3ab28c8adc164e27550","block":45,"gas":"0.000051528386810785","gasUsed":"51385","nonce":19,"value":"0","stage":"Chờ gửi","held":"3","locked":"3","credit":["0","0","0","0","0"],"best":"3","leader":"An","bids":1,"opened":1,"fees":"0","penalties":"0"},{"n":1,"headline":"Admin xác nhận bàn giao","note":"Admin mô phỏng bên vận chuyển. Quá 7 ngày cần tra soát, không mặc định đã giao.","method":"shipping","actor":"Dịch vụ","sender":"0x70997970C51812dc3A010C7d01b50e0d17dc79C8","events":[{"name":"Status","fields":{"id":"1","stage":"2","due":"1799159339","record":"0x2bcd254d2b074b7110a2f1b13fe1a8baaa15522db7d7658aa18cf510a52f573f"}},{"name":"Moderated","fields":{"id":"1","action":"2","record":"0x2bcd254d2b074b7110a2f1b13fe1a8baaa15522db7d7658aa18cf510a52f573f"}}],"hash":"0x7281582d707a8c5560315c5103ba1f542ffcacb4a3e053da5a2b0525fffc2642","block":46,"gas":"0.00004452851055302","gasUsed":"44420","nonce":20,"value":"0","stage":"Đang giao","held":"3","locked":"3","credit":["0","0","0","0","0"],"best":"3","leader":"An","bids":1,"opened":1,"fees":"0","penalties":"0"},{"n":1,"headline":"Giao thành công, bắt đầu 48 giờ","note":"Người mua có thể xác nhận hoặc khiếu nại. Hợp đồng dựa trên xác nhận của dịch vụ, không quan sát được kiện hàng.","method":"shipping","actor":"Dịch vụ","sender":"0x70997970C51812dc3A010C7d01b50e0d17dc79C8","events":[{"name":"Status","fields":{"id":"1","stage":"3","due":"1798727340","record":"0x2bcd254d2b074b7110a2f1b13fe1a8baaa15522db7d7658aa18cf510a52f573f"}},{"name":"Moderated","fields":{"id":"1","action":"3","record":"0x2bcd254d2b074b7110a2f1b13fe1a8baaa15522db7d7658aa18cf510a52f573f"}}],"hash":"0x7d0d2b3bd6c78684a7d3b14a4e26827a9cc329b4e51c9e8bd98773d6f9d63804","block":47,"gas":"0.00004221006864984","gasUsed":"42120","nonce":21,"value":"0","stage":"Đã giao","held":"3","locked":"3","credit":["0","0","0","0","0"],"best":"3","leader":"An","bids":1,"opened":1,"fees":"0","penalties":"0"},{"n":1,"headline":"Tạm khóa tiền khi có khiếu nại","note":"Ứng dụng chuyển yêu cầu qua ví dịch vụ. Ảnh và mô tả nằm ngoài chuỗi. Trạng thái tranh chấp ngăn tự giải ngân.","method":"dispute","actor":"Dịch vụ","sender":"0x70997970C51812dc3A010C7d01b50e0d17dc79C8","events":[{"name":"Status","fields":{"id":"1","stage":"4","due":"1798727341","record":"0x2bcd254d2b074b7110a2f1b13fe1a8baaa15522db7d7658aa18cf510a52f573f"}}],"hash":"0x776f70e2e7f249d2641eb0c9020f15b017165449118fd809b3b6175d2dca4583","block":48,"gas":"0.000064982409089935","gasUsed":"64861","nonce":22,"value":"0","stage":"Tranh chấp","held":"3","locked":"3","credit":["0","0","0","0","0"],"best":"3","leader":"An","bids":1,"opened":1,"fees":"0","penalties":"0"},{"n":1,"headline":"Admin duyệt hoàn 0,5 ETH","note":"An giữ hàng. Giá trị còn lại là 2,5 ETH. Phí sàn 0,05 ETH nên người bán được rút 2,45 ETH.","method":"shipping","actor":"Dịch vụ","sender":"0x70997970C51812dc3A010C7d01b50e0d17dc79C8","events":[{"name":"Status","fields":{"id":"1","stage":"7","due":"0","record":"0x0000000000000000000000000000000000000000000000000000000000000000"}},{"name":"Settled","fields":{"id":"1","refund":"500000000000000000","sellerNet":"2450000000000000000","fee":"50000000000000000","fault":"15"}},{"name":"Moderated","fields":{"id":"1","action":"6","record":"0x2bcd254d2b074b7110a2f1b13fe1a8baaa15522db7d7658aa18cf510a52f573f"}}],"hash":"0xadbe45e5354abc8fc8c1845f48b64208b9efa1d85e4d37a40f5c953aa27db913","block":49,"gas":"0.000217023090251824","gasUsed":"216668","nonce":23,"value":"0","stage":"Đã phân bổ","held":"3","locked":"0","credit":["0.05","2.45","0.5","0","0"],"best":"3","leader":"An","bids":1,"opened":1,"fees":"0.05","penalties":"0"}]},{"title":"Hàng giả & trả hàng","address":"0x1e2F4432bFeF9E9Ad39DA6d272F4aFf33629c770","steps":[{"n":1,"headline":"Admin mở phiên bán laptop","note":"Giá khởi điểm 1 ETH, cọc chung 0,2 ETH. Admin ký sau khi duyệt. Hợp đồng lưu địa chỉ người bán, ba hạn và mã băm điều khoản. Cả ba giai đoạn demo dài 10 phút.","method":"create","actor":"Admin","sender":"0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266","events":[{"name":"Created","fields":{"id":"1","product":"0xa6546e76b56cc732ed3bdf7d875bdbbd74a015fac4f16da882472837ceb335a3","request":"0x4ce2c460d532d1d5570a8c2d0a3772d3fea7768e63e70f122d2c596e092ba146","seller":"0x90F79bf6EB2c4f870365E785982E1f101E93b906","terms":"0xfe12258a749c9712cb4d6d33c41eeec60c1c825b9f57f7285f1e970a47cd4b56"}}],"hash":"0x279ec2ccda119754e58b9ed23920d9bf2909b82d61648abe5eeb7a136f249e11","block":55,"gas":"0.00025449856425075","gasUsed":"254305","nonce":7,"value":"0","stage":"Đang đấu giá","held":"0","locked":"0","credit":["0","0","0","0","0"],"best":"0","bids":0,"opened":0,"fees":"0","penalties":"0"},{"n":1,"headline":"An nộp cọc và giấu giá","note":"Trước khi ký, bản sao được mã hóa rồi giải mã thử. Trên chuỗi chỉ có cam kết, chữ ký xác nhận và khoản cọc như nhau. Số ETH gửi lúc này không tiết lộ giá đặt.","method":"commit","actor":"An","sender":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65","events":[{"name":"Committed","fields":{"id":"1","wallet":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65"}}],"hash":"0xe05d5fa96eb8297ea93778f4ac830808dc773eeaa1379c58d6643643c7926691","block":56,"gas":"0.00011615649666198","gasUsed":"116079","nonce":10,"value":"0.2","stage":"Đang đấu giá","held":"0.2","locked":"0.2","credit":["0","0","0","0","0"],"best":"0","bids":1,"opened":0,"fees":"0","penalties":"0","digest":"0xbfb7a2ad641dba31c0a8fe9db6a2d3a21912e458259882eee65b411819410fba"},{"n":1,"headline":"Chi nộp cọc và giấu giá","note":"Trước khi ký, bản sao được mã hóa rồi giải mã thử. Trên chuỗi chỉ có cam kết, chữ ký xác nhận và khoản cọc như nhau. Số ETH gửi lúc này không tiết lộ giá đặt.","method":"commit","actor":"Chi","sender":"0x976EA74026E726554dB657fA54763abd0C3a0aa9","events":[{"name":"Committed","fields":{"id":"1","wallet":"0x976EA74026E726554dB657fA54763abd0C3a0aa9"}}],"hash":"0x88dd6fcec1ace161261b511d3eea54a348a391b0b4207ed802bd9c6a3e83a60d","block":57,"gas":"0.000099024877287138","gasUsed":"98967","nonce":2,"value":"0.2","stage":"Đang đấu giá","held":"0.4","locked":"0.4","credit":["0","0","0","0","0"],"best":"0","bids":2,"opened":0,"fees":"0","penalties":"0","digest":"0x5721f2a75522cd431fb0b5482fab055814574e24069fe8681d150ba0a1b3eb42"},{"n":1,"headline":"An mở giá 3 ETH","note":"Ví công khai giá và salt. Hợp đồng băm lại dữ liệu, kiểm tra giá sàn và so với cam kết hiện hành. Không nộp thêm ETH.","method":"reveal","actor":"An","sender":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65","events":[{"name":"Revealed","fields":{"id":"1","wallet":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65","price":"3000000000000000000"}}],"hash":"0xfca833cafe658d4c2c624a66e6282b9470542dfb7189342a0cc721ce6a23dea9","block":58,"gas":"0.00015097528920111","gasUsed":"150898","nonce":11,"value":"0","stage":"Đang đấu giá","held":"0.4","locked":"0.4","credit":["0","0","0","0","0"],"best":"3","leader":"An","bids":2,"opened":1,"fees":"0","penalties":"0","digest":"0xbfb7a2ad641dba31c0a8fe9db6a2d3a21912e458259882eee65b411819410fba"},{"n":1,"headline":"Chốt kết quả đấu giá","note":"Giá hợp lệ cao nhất thắng và phải trả đúng giá đã mở. Người thắng chuyển sang Đơn hàng. Chốt là thao tác công khai, ví khác cũng có thể gọi. Chi không mở. Cọc của Chi đang chờ xử lý, chưa vào số dư quỹ.","method":"finalize","actor":"Admin","sender":"0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266","events":[{"name":"Finalized","fields":{"id":"1","winner":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65","best":"3000000000000000000","forfeited":"200000000000000000"}}],"hash":"0x6086db093069f857b02b636079520eb92e1f17d6dbc9fa5b97ba219569cca2f7","block":59,"gas":"0.000065456364619005","gasUsed":"65427","nonce":8,"value":"0","stage":"Chờ thanh toán","held":"0.4","locked":"0.4","credit":["0","0","0","0","0"],"best":"3","leader":"An","bids":2,"opened":1,"fees":"0","penalties":"0"},{"n":1,"headline":"An trả thêm 2.8 ETH","note":"Ứng dụng lưu địa chỉ giao hàng riêng và cấp chữ ký thanh toán. Cọc của An được trừ vào giá trúng. Tiền vào hợp đồng, người bán chưa thể rút.","method":"pay","actor":"An","sender":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65","events":[{"name":"Status","fields":{"id":"1","stage":"1","due":"1798814949","record":"0x0000000000000000000000000000000000000000000000000000000000000000"}},{"name":"Paid","fields":{"id":"1","wallet":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65","price":"3000000000000000000"}}],"hash":"0xce90d7f249ffc0880dfef49e2dd38bf8fdd2d70e8c283631870a850ec0e17eaf","block":60,"gas":"0.000113707664785154","gasUsed":"113663","nonce":12,"value":"2.8","stage":"Chờ gửi","held":"3.2","locked":"3.2","credit":["0","0","0","0","0"],"best":"3","leader":"An","bids":2,"opened":1,"fees":"0","penalties":"0"},{"n":1,"headline":"Người bán khai vận đơn","note":"Dịch vụ ghi dấu hồ sơ lên chuỗi. Có mã vận đơn chưa có nghĩa là đơn vị vận chuyển đã nhận hàng.","method":"shipping","actor":"Dịch vụ","sender":"0x70997970C51812dc3A010C7d01b50e0d17dc79C8","events":[{"name":"Moderated","fields":{"id":"1","action":"1","record":"0x2bcd254d2b074b7110a2f1b13fe1a8baaa15522db7d7658aa18cf510a52f573f"}}],"hash":"0xb87a623fde24d7f71e0d2108b6f9289b7c5457aab5af7eb5b38c6b132ab5aadc","block":61,"gas":"0.000051402687282235","gasUsed":"51385","nonce":29,"value":"0","stage":"Chờ gửi","held":"3.2","locked":"3.2","credit":["0","0","0","0","0"],"best":"3","leader":"An","bids":2,"opened":1,"fees":"0","penalties":"0"},{"n":1,"headline":"Admin xác nhận bàn giao","note":"Admin mô phỏng bên vận chuyển. Quá 7 ngày cần tra soát, không mặc định đã giao.","method":"shipping","actor":"Dịch vụ","sender":"0x70997970C51812dc3A010C7d01b50e0d17dc79C8","events":[{"name":"Status","fields":{"id":"1","stage":"2","due":"1799160551","record":"0x2bcd254d2b074b7110a2f1b13fe1a8baaa15522db7d7658aa18cf510a52f573f"}},{"name":"Moderated","fields":{"id":"1","action":"2","record":"0x2bcd254d2b074b7110a2f1b13fe1a8baaa15522db7d7658aa18cf510a52f573f"}}],"hash":"0xa10c65cb0c7eefa899aadfdfc331eebf88a013d8fb2dc25708a09c905aaa357c","block":62,"gas":"0.00004443338521186","gasUsed":"44420","nonce":30,"value":"0","stage":"Đang giao","held":"3.2","locked":"3.2","credit":["0","0","0","0","0"],"best":"3","leader":"An","bids":2,"opened":1,"fees":"0","penalties":"0"},{"n":1,"headline":"Giao thành công, bắt đầu 48 giờ","note":"Người mua có thể xác nhận hoặc khiếu nại. Hợp đồng dựa trên xác nhận của dịch vụ, không quan sát được kiện hàng.","method":"shipping","actor":"Dịch vụ","sender":"0x70997970C51812dc3A010C7d01b50e0d17dc79C8","events":[{"name":"Status","fields":{"id":"1","stage":"3","due":"1798728552","record":"0x2bcd254d2b074b7110a2f1b13fe1a8baaa15522db7d7658aa18cf510a52f573f"}},{"name":"Moderated","fields":{"id":"1","action":"3","record":"0x2bcd254d2b074b7110a2f1b13fe1a8baaa15522db7d7658aa18cf510a52f573f"}}],"hash":"0x4f15d14b62ef69e6a59f17e199887bb8f5e412e5c9be9a4a33a9ff38a9692665","block":63,"gas":"0.00004213111032936","gasUsed":"42120","nonce":31,"value":"0","stage":"Đã giao","held":"3.2","locked":"3.2","credit":["0","0","0","0","0"],"best":"3","leader":"An","bids":2,"opened":1,"fees":"0","penalties":"0"},{"n":1,"headline":"Tạm khóa tiền khi có khiếu nại","note":"Ứng dụng chuyển yêu cầu qua ví dịch vụ. Ảnh và mô tả nằm ngoài chuỗi. Trạng thái tranh chấp ngăn tự giải ngân.","method":"dispute","actor":"Dịch vụ","sender":"0x70997970C51812dc3A010C7d01b50e0d17dc79C8","events":[{"name":"Status","fields":{"id":"1","stage":"4","due":"1798728553","record":"0x2bcd254d2b074b7110a2f1b13fe1a8baaa15522db7d7658aa18cf510a52f573f"}}],"hash":"0xdb431ee1cd9dc6f37e36d6ee44ad2e59373b2156e0ec800758003119389531e2","block":64,"gas":"0.000064875976340039","gasUsed":"64861","nonce":32,"value":"0","stage":"Tranh chấp","held":"3.2","locked":"3.2","credit":["0","0","0","0","0"],"best":"3","leader":"An","bids":2,"opened":1,"fees":"0","penalties":"0"},{"n":1,"headline":"Xác minh hàng giả","note":"Backend xử lý uy tín và tạm dừng các phiên liên quan. Trong đơn đang tranh chấp này, quyết định hoàn phải là toàn bộ.","method":"moderate","actor":"Dịch vụ","sender":"0x70997970C51812dc3A010C7d01b50e0d17dc79C8","events":[{"name":"Fake","fields":{"id":"1","seller":"0x90F79bf6EB2c4f870365E785982E1f101E93b906"}},{"name":"Moderated","fields":{"id":"1","action":"14","record":"0x2bcd254d2b074b7110a2f1b13fe1a8baaa15522db7d7658aa18cf510a52f573f"}}],"hash":"0x77db4f2cbca5c1625346ea9b965138b53cfb066fb1569010479c8e4c4e3d3f03","block":65,"gas":"0.000055013119314324","gasUsed":"55002","nonce":33,"value":"0","stage":"Tranh chấp","held":"3.2","locked":"3.2","credit":["0","0","0","0","0"],"best":"3","leader":"An","bids":2,"opened":1,"fees":"0","penalties":"0"},{"n":1,"headline":"Chi được hoàn cọc dù chưa mở","note":"Khoản phạt đang chờ được miễn do hàng giả. Chi có thể rút 0,2 ETH.","method":"claim","actor":"Dịch vụ","sender":"0x70997970C51812dc3A010C7d01b50e0d17dc79C8","events":[{"name":"Refunded","fields":{"id":"1","wallet":"0x976EA74026E726554dB657fA54763abd0C3a0aa9","amount":"200000000000000000"}}],"hash":"0x87115d3009cfa6aed9995311bf66d821b4f2426aaca086f98f676082364a215d","block":66,"gas":"0.000080393225877315","gasUsed":"80379","nonce":34,"value":"0","stage":"Tranh chấp","held":"3.2","locked":"3","credit":["0","0","0","0","0.2"],"best":"3","leader":"An","bids":2,"opened":1,"fees":"0","penalties":"0"},{"n":1,"headline":"Duyệt hoàn toàn bộ","note":"An đã nhận hàng nên chưa được hoàn ngay. An có 72 giờ để gửi trả.","method":"shipping","actor":"Dịch vụ","sender":"0x70997970C51812dc3A010C7d01b50e0d17dc79C8","events":[{"name":"Status","fields":{"id":"1","stage":"5","due":"1798814956","record":"0x2bcd254d2b074b7110a2f1b13fe1a8baaa15522db7d7658aa18cf510a52f573f"}},{"name":"Moderated","fields":{"id":"1","action":"6","record":"0x2bcd254d2b074b7110a2f1b13fe1a8baaa15522db7d7658aa18cf510a52f573f"}}],"hash":"0xf1c88065bf7a382ca43f6686e56ecf786797dc62928540a2c5b2da7580a42456","block":67,"gas":"0.000047331334320844","gasUsed":"47324","nonce":35,"value":"0","stage":"Chờ trả","held":"3.2","locked":"3","credit":["0","0","0","0","0.2"],"best":"3","leader":"An","bids":2,"opened":1,"fees":"0","penalties":"0"},{"n":1,"headline":"An khai mã gửi trả","note":"Nếu quá hạn, Admin xem xét chứng từ hoặc gia hạn 48 giờ một lần.","method":"shipping","actor":"Dịch vụ","sender":"0x70997970C51812dc3A010C7d01b50e0d17dc79C8","events":[{"name":"Moderated","fields":{"id":"1","action":"1","record":"0x2bcd254d2b074b7110a2f1b13fe1a8baaa15522db7d7658aa18cf510a52f573f"}}],"hash":"0x7782babac564aa05eb74474b79e046a8ee5e8637d6a63e3faa8dbc9db3bd6a22","block":68,"gas":"0.00003434665917914","gasUsed":"34342","nonce":36,"value":"0","stage":"Chờ trả","held":"3.2","locked":"3","credit":["0","0","0","0","0.2"],"best":"3","leader":"An","bids":2,"opened":1,"fees":"0","penalties":"0"},{"n":1,"headline":"Xác nhận bàn giao hàng trả","note":"Theo dõi hành trình trả. Khi có vấn đề, Admin cần kiểm tra.","method":"shipping","actor":"Dịch vụ","sender":"0x70997970C51812dc3A010C7d01b50e0d17dc79C8","events":[{"name":"Status","fields":{"id":"1","stage":"6","due":"1799160558","record":"0x2bcd254d2b074b7110a2f1b13fe1a8baaa15522db7d7658aa18cf510a52f573f"}},{"name":"Moderated","fields":{"id":"1","action":"2","record":"0x2bcd254d2b074b7110a2f1b13fe1a8baaa15522db7d7658aa18cf510a52f573f"}}],"hash":"0x7f835e9048802eb5d31c5b72274a06fb2d0c420937d3f97eb584dd2b8217c31a","block":69,"gas":"0.000044482281688227","gasUsed":"44477","nonce":37,"value":"0","stage":"Đang trả","held":"3.2","locked":"3","credit":["0","0","0","0","0.2"],"best":"3","leader":"An","bids":2,"opened":1,"fees":"0","penalties":"0"},{"n":1,"headline":"Xác nhận nhận hàng trả","note":"Hoàn đủ 3 ETH cho An. Không thu phí sàn, không thu cọc của Chi.","method":"shipping","actor":"Dịch vụ","sender":"0x70997970C51812dc3A010C7d01b50e0d17dc79C8","events":[{"name":"Status","fields":{"id":"1","stage":"7","due":"0","record":"0x0000000000000000000000000000000000000000000000000000000000000000"}},{"name":"Settled","fields":{"id":"1","refund":"3000000000000000000","sellerNet":"0","fee":"0","fault":"15"}},{"name":"Moderated","fields":{"id":"1","action":"9","record":"0x2bcd254d2b074b7110a2f1b13fe1a8baaa15522db7d7658aa18cf510a52f573f"}}],"hash":"0xe6cb810f74e93d2aa2a75d585baae59bf4e4bd6e2c06c3781d36ee98fb48b3bd","block":70,"gas":"0.000126894189533712","gasUsed":"126881","nonce":38,"value":"0","stage":"Đã phân bổ","held":"3.2","locked":"0","credit":["0","0","3","0","0.2"],"best":"3","leader":"An","bids":2,"opened":1,"fees":"0","penalties":"0"}]},{"title":"Tạm dừng & hủy","address":"0x130A46b6E41DB6E1e18fb9c759F223c459190e90","steps":[{"n":1,"headline":"Admin mở phiên bán laptop","note":"Giá khởi điểm 1 ETH, cọc chung 0,2 ETH. Admin ký sau khi duyệt. Hợp đồng lưu địa chỉ người bán, ba hạn và mã băm điều khoản. Cả ba giai đoạn demo dài 10 phút.","method":"create","actor":"Admin","sender":"0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266","events":[{"name":"Created","fields":{"id":"1","product":"0xa6546e76b56cc732ed3bdf7d875bdbbd74a015fac4f16da882472837ceb335a3","request":"0x4ce2c460d532d1d5570a8c2d0a3772d3fea7768e63e70f122d2c596e092ba146","seller":"0x90F79bf6EB2c4f870365E785982E1f101E93b906","terms":"0xfe12258a749c9712cb4d6d33c41eeec60c1c825b9f57f7285f1e970a47cd4b56"}}],"hash":"0xd835b2d98cb44b43d5f79df98424d3075d04274d2aa99ee995c1954450b4d2dc","block":76,"gas":"0.000254317267418895","gasUsed":"254305","nonce":9,"value":"0","stage":"Đang đấu giá","held":"0","locked":"0","credit":["0","0","0","0","0"],"best":"0","bids":0,"opened":0,"fees":"0","penalties":"0"},{"n":1,"headline":"An nộp cọc và giấu giá","note":"Trước khi ký, bản sao được mã hóa rồi giải mã thử. Trên chuỗi chỉ có cam kết, chữ ký xác nhận và khoản cọc như nhau. Số ETH gửi lúc này không tiết lộ giá đặt.","method":"commit","actor":"An","sender":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65","events":[{"name":"Committed","fields":{"id":"1","wallet":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65"}}],"hash":"0x99d338ac5b748b77325f47090376e5f8fa90b8ca1a094e2a5e5126e1ea24b95f","block":77,"gas":"0.000116083911534648","gasUsed":"116079","nonce":13,"value":"0.2","stage":"Đang đấu giá","held":"0.2","locked":"0.2","credit":["0","0","0","0","0"],"best":"0","bids":1,"opened":0,"fees":"0","penalties":"0","digest":"0x0505d274d8f157e51e527648c79240f7dfd01fd1c8a05a22ee2a44aeecab95da"},{"n":1,"headline":"Tạm dừng để kiểm duyệt","note":"Không thể đặt, sửa hoặc mở giá trong lúc tạm dừng. Nếu duyệt lại trước 48 giờ, các hạn chưa qua được cộng thời gian dừng.","method":"moderate","actor":"Dịch vụ","sender":"0x70997970C51812dc3A010C7d01b50e0d17dc79C8","events":[{"name":"Moderated","fields":{"id":"1","action":"12","record":"0x2bcd254d2b074b7110a2f1b13fe1a8baaa15522db7d7658aa18cf510a52f573f"}}],"hash":"0xef97668c14a923812ec85c17dcf02934408f6f42016913b2949eab4903cce644","block":78,"gas":"0.000050948888299608","gasUsed":"50947","nonce":44,"value":"0","stage":"Tạm dừng","held":"0.2","locked":"0.2","credit":["0","0","0","0","0"],"best":"0","bids":1,"opened":0,"fees":"0","penalties":"0"},{"n":1,"headline":"Hết 48 giờ, hủy phiên","note":"Dịch vụ gửi giao dịch sau hạn. Đồng hồ tự chạy nhưng việc cập nhật trạng thái cần một giao dịch.","method":"expire","actor":"Dịch vụ","sender":"0x70997970C51812dc3A010C7d01b50e0d17dc79C8","events":[{"name":"Moderated","fields":{"id":"1","action":"11","record":"0x0000000000000000000000000000000000000000000000000000000000000000"}}],"hash":"0xe7b193a97317e0e92eeae12f0e1d6f93ade22687b8dc8b59bbde5dd19acec10e","block":79,"gas":"0.000046495508590818","gasUsed":"46494","nonce":45,"value":"0","stage":"Đã hủy","held":"0.2","locked":"0.2","credit":["0","0","0","0","0"],"best":"0","bids":1,"opened":0,"fees":"0","penalties":"0"},{"n":1,"headline":"Cọc được ghi có cho An","note":"Hủy trước thanh toán cho phép hoàn cọc kể cả khi chưa mở giá.","method":"claim","actor":"Dịch vụ","sender":"0x70997970C51812dc3A010C7d01b50e0d17dc79C8","events":[{"name":"Refunded","fields":{"id":"1","wallet":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65","amount":"200000000000000000"}}],"hash":"0xb080ad83d1c70a6d0b97d68325ffa159126900852f562ebe5e8ea636b50da090","block":80,"gas":"0.00007571715060886","gasUsed":"75715","nonce":46,"value":"0","stage":"Đã hủy","held":"0.2","locked":"0","credit":["0","0","0.2","0","0"],"best":"0","bids":1,"opened":0,"fees":"0","penalties":"0"},{"n":1,"headline":"An rút ETH về ví","note":"Hợp đồng xóa số dư có thể rút trước khi chuyển ETH. Một lần rút lấy toàn bộ số dư của địa chỉ trong hợp đồng. Ví thực nhận còn chịu phí gas.","method":"withdraw","actor":"An","sender":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65","events":[{"name":"Withdrawn","fields":{"wallet":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65","amount":"200000000000000000"}}],"hash":"0x1b5ed58e88abd564bad2cd44af289764cb009f413e851f966e130641b481b5c7","block":81,"gas":"0.000030083748224376","gasUsed":"30083","nonce":14,"value":"0","stage":"Đã hủy","held":"0","locked":"0","credit":["0","0","0","0","0"],"best":"0","bids":1,"opened":0,"fees":"0","penalties":"0"}]},{"title":"Quá hạn gửi hàng","address":"0x34ee84036C47d852901b7069aBD80171D9A489a6","steps":[{"n":1,"headline":"Admin mở phiên bán laptop","note":"Giá khởi điểm 1 ETH, cọc chung 0,2 ETH. Admin ký sau khi duyệt. Hợp đồng lưu địa chỉ người bán, ba hạn và mã băm điều khoản. Cả ba giai đoạn demo dài 10 phút.","method":"create","actor":"Admin","sender":"0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266","events":[{"name":"Created","fields":{"id":"1","product":"0xa6546e76b56cc732ed3bdf7d875bdbbd74a015fac4f16da882472837ceb335a3","request":"0x4ce2c460d532d1d5570a8c2d0a3772d3fea7768e63e70f122d2c596e092ba146","seller":"0x90F79bf6EB2c4f870365E785982E1f101E93b906","terms":"0xfe12258a749c9712cb4d6d33c41eeec60c1c825b9f57f7285f1e970a47cd4b56"}}],"hash":"0x313ba1b558ce0bb4d8668618d2222a5fe989d12a7bdc5d21034ba51b6b631a8b","block":87,"gas":"0.000254307932899565","gasUsed":"254305","nonce":10,"value":"0","stage":"Đang đấu giá","held":"0","locked":"0","credit":["0","0","0","0","0"],"best":"0","bids":0,"opened":0,"fees":"0","penalties":"0"},{"n":1,"headline":"An nộp cọc và giấu giá","note":"Trước khi ký, bản sao được mã hóa rồi giải mã thử. Trên chuỗi chỉ có cam kết, chữ ký xác nhận và khoản cọc như nhau. Số ETH gửi lúc này không tiết lộ giá đặt.","method":"commit","actor":"An","sender":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65","events":[{"name":"Committed","fields":{"id":"1","wallet":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65"}}],"hash":"0xc7aec1715ae1076624802bda5cf24291180afc958836bc5a7d186c486250c4c5","block":88,"gas":"0.000116080174255164","gasUsed":"116079","nonce":15,"value":"0.2","stage":"Đang đấu giá","held":"0.2","locked":"0.2","credit":["0","0","0","0","0"],"best":"0","bids":1,"opened":0,"fees":"0","penalties":"0","digest":"0xa66f197b88327ea28585341873ceec2a54a51b98361de264fc7a62b980a9e237"},{"n":1,"headline":"An mở giá 3 ETH","note":"Ví công khai giá và salt. Hợp đồng băm lại dữ liệu, kiểm tra giá sàn và so với cam kết hiện hành. Không nộp thêm ETH.","method":"reveal","actor":"An","sender":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65","events":[{"name":"Revealed","fields":{"id":"1","wallet":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65","price":"3000000000000000000"}}],"hash":"0x4d89997e155c7786f064a2a5a90dda057121a6c8c4c20feaba5e43888f37f6a3","block":89,"gas":"0.000150899337258076","gasUsed":"150898","nonce":16,"value":"0","stage":"Đang đấu giá","held":"0.2","locked":"0.2","credit":["0","0","0","0","0"],"best":"3","leader":"An","bids":1,"opened":1,"fees":"0","penalties":"0","digest":"0xa66f197b88327ea28585341873ceec2a54a51b98361de264fc7a62b980a9e237"},{"n":1,"headline":"Chốt kết quả đấu giá","note":"Giá hợp lệ cao nhất thắng và phải trả đúng giá đã mở. Người thắng chuyển sang Đơn hàng. Chốt là thao tác công khai, ví khác cũng có thể gọi.","method":"finalize","actor":"Admin","sender":"0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266","events":[{"name":"Finalized","fields":{"id":"1","winner":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65","best":"3000000000000000000","forfeited":"0"}}],"hash":"0x0b6a2cceea95fe43d50f2b4d21b23ca4e74612bcabea9083c93f732b13f3b821","block":90,"gas":"0.000065427508106082","gasUsed":"65427","nonce":11,"value":"0","stage":"Chờ thanh toán","held":"0.2","locked":"0.2","credit":["0","0","0","0","0"],"best":"3","leader":"An","bids":1,"opened":1,"fees":"0","penalties":"0"},{"n":1,"headline":"An trả thêm 2.8 ETH","note":"Ứng dụng lưu địa chỉ giao hàng riêng và cấp chữ ký thanh toán. Cọc của An được trừ vào giá trúng. Tiền vào hợp đồng, người bán chưa thể rút.","method":"pay","actor":"An","sender":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65","events":[{"name":"Status","fields":{"id":"1","stage":"1","due":"1798988976","record":"0x0000000000000000000000000000000000000000000000000000000000000000"}},{"name":"Paid","fields":{"id":"1","wallet":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65","price":"3000000000000000000"}}],"hash":"0x2cdb3436e608baf46e566bd1bcf8a887ec57245c2cda1e471082ab18dde3e99a","block":91,"gas":"0.00011367577299","gasUsed":"113675","nonce":17,"value":"2.8","stage":"Chờ gửi","held":"3","locked":"3","credit":["0","0","0","0","0"],"best":"3","leader":"An","bids":1,"opened":1,"fees":"0","penalties":"0"},{"n":1,"headline":"Không có vận đơn sau 72 giờ","note":"Người mua được ghi có đủ tiền, phí sàn bằng 0. Backend xử lý điểm uy tín theo lỗi không gửi hàng.","method":"expire","actor":"Dịch vụ","sender":"0x70997970C51812dc3A010C7d01b50e0d17dc79C8","events":[{"name":"Status","fields":{"id":"1","stage":"7","due":"0","record":"0x0000000000000000000000000000000000000000000000000000000000000000"}},{"name":"Settled","fields":{"id":"1","refund":"3000000000000000000","sellerNet":"0","fee":"0","fault":"20"}}],"hash":"0xe58e3554511cfe842eb41d22604e24bde75e9467fc7fccc7e988fe095e5e9347","block":92,"gas":"0.000157648939109136","gasUsed":"157648","nonce":52,"value":"0","stage":"Đã phân bổ","held":"3","locked":"0","credit":["0","0","3","0","0"],"best":"3","leader":"An","bids":1,"opened":1,"fees":"0","penalties":"0"}]},{"title":"Tự giải ngân","address":"0x49FcbCC4E425add3a45AFC82F4dD0E5c227A0Ff8","steps":[{"n":1,"headline":"Admin mở phiên bán laptop","note":"Giá khởi điểm 1 ETH, cọc chung 0,2 ETH. Admin ký sau khi duyệt. Hợp đồng lưu địa chỉ người bán, ba hạn và mã băm điều khoản. Cả ba giai đoạn demo dài 10 phút.","method":"create","actor":"Admin","sender":"0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266","events":[{"name":"Created","fields":{"id":"1","product":"0xa6546e76b56cc732ed3bdf7d875bdbbd74a015fac4f16da882472837ceb335a3","request":"0x4ce2c460d532d1d5570a8c2d0a3772d3fea7768e63e70f122d2c596e092ba146","seller":"0x90F79bf6EB2c4f870365E785982E1f101E93b906","terms":"0xfe12258a749c9712cb4d6d33c41eeec60c1c825b9f57f7285f1e970a47cd4b56"}}],"hash":"0x40210744cadc0986d0a8bda0f95c025a39586ced863d620a842d739fa6d9b08e","block":98,"gas":"0.00025430570391624","gasUsed":"254305","nonce":12,"value":"0","stage":"Đang đấu giá","held":"0","locked":"0","credit":["0","0","0","0","0"],"best":"0","bids":0,"opened":0,"fees":"0","penalties":"0"},{"n":1,"headline":"An nộp cọc và giấu giá","note":"Trước khi ký, bản sao được mã hóa rồi giải mã thử. Trên chuỗi chỉ có cam kết, chữ ký xác nhận và khoản cọc như nhau. Số ETH gửi lúc này không tiết lộ giá đặt.","method":"commit","actor":"An","sender":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65","events":[{"name":"Committed","fields":{"id":"1","wallet":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65"}}],"hash":"0xdac830c2684deb9bdb57dd8b8794133e175e1d8c18434a9f783aae9d16d4f094","block":99,"gas":"0.000116079281839812","gasUsed":"116079","nonce":18,"value":"0.2","stage":"Đang đấu giá","held":"0.2","locked":"0.2","credit":["0","0","0","0","0"],"best":"0","bids":1,"opened":0,"fees":"0","penalties":"0","digest":"0x25ebbdaac28c3a5e362a977d3f3c90a5e3c9728ed5caa1a195f471de86dc5101"},{"n":1,"headline":"An mở giá 3 ETH","note":"Ví công khai giá và salt. Hợp đồng băm lại dữ liệu, kiểm tra giá sàn và so với cam kết hiện hành. Không nộp thêm ETH.","method":"reveal","actor":"An","sender":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65","events":[{"name":"Revealed","fields":{"id":"1","wallet":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65","price":"3000000000000000000"}}],"hash":"0xa0d0d4360cb891c549f5f435f4388e722b56c340787c5de69a91ed94441947b9","block":100,"gas":"0.000150898320960046","gasUsed":"150898","nonce":19,"value":"0","stage":"Đang đấu giá","held":"0.2","locked":"0.2","credit":["0","0","0","0","0"],"best":"3","leader":"An","bids":1,"opened":1,"fees":"0","penalties":"0","digest":"0x25ebbdaac28c3a5e362a977d3f3c90a5e3c9728ed5caa1a195f471de86dc5101"},{"n":1,"headline":"Chốt kết quả đấu giá","note":"Giá hợp lệ cao nhất thắng và phải trả đúng giá đã mở. Người thắng chuyển sang Đơn hàng. Chốt là thao tác công khai, ví khác cũng có thể gọi.","method":"finalize","actor":"Admin","sender":"0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266","events":[{"name":"Finalized","fields":{"id":"1","winner":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65","best":"3000000000000000000","forfeited":"0"}}],"hash":"0xd432dbfccfb510e04e3cc34d23e4699ab785b30c332f1ace2a4648868fa20a2d","block":101,"gas":"0.000065427121955928","gasUsed":"65427","nonce":13,"value":"0","stage":"Chờ thanh toán","held":"0.2","locked":"0.2","credit":["0","0","0","0","0"],"best":"3","leader":"An","bids":1,"opened":1,"fees":"0","penalties":"0"},{"n":1,"headline":"An trả thêm 2.8 ETH","note":"Ứng dụng lưu địa chỉ giao hàng riêng và cấp chữ ký thanh toán. Cọc của An được trừ vào giá trúng. Tiền vào hợp đồng, người bán chưa thể rút.","method":"pay","actor":"An","sender":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65","events":[{"name":"Status","fields":{"id":"1","stage":"1","due":"1799249383","record":"0x0000000000000000000000000000000000000000000000000000000000000000"}},{"name":"Paid","fields":{"id":"1","wallet":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65","price":"3000000000000000000"}}],"hash":"0x1544a0e6e8382fdf95170d895b3de15abb1f44fe688af5fb48a87b95f75da712","block":102,"gas":"0.000113675185631275","gasUsed":"113675","nonce":20,"value":"2.8","stage":"Chờ gửi","held":"3","locked":"3","credit":["0","0","0","0","0"],"best":"3","leader":"An","bids":1,"opened":1,"fees":"0","penalties":"0"},{"n":1,"headline":"Người bán khai vận đơn","note":"Dịch vụ ghi dấu hồ sơ lên chuỗi. Có mã vận đơn chưa có nghĩa là đơn vị vận chuyển đã nhận hàng.","method":"shipping","actor":"Dịch vụ","sender":"0x70997970C51812dc3A010C7d01b50e0d17dc79C8","events":[{"name":"Moderated","fields":{"id":"1","action":"1","record":"0x2bcd254d2b074b7110a2f1b13fe1a8baaa15522db7d7658aa18cf510a52f573f"}}],"hash":"0x5fd4a51862fa0f86f070019a3f1b80f10f4e8e4463097d881438be47675b1230","block":103,"gas":"0.000051385073531935","gasUsed":"51385","nonce":58,"value":"0","stage":"Chờ gửi","held":"3","locked":"3","credit":["0","0","0","0","0"],"best":"3","leader":"An","bids":1,"opened":1,"fees":"0","penalties":"0"},{"n":1,"headline":"Admin xác nhận bàn giao","note":"Admin mô phỏng bên vận chuyển. Quá 7 ngày cần tra soát, không mặc định đã giao.","method":"shipping","actor":"Dịch vụ","sender":"0x70997970C51812dc3A010C7d01b50e0d17dc79C8","events":[{"name":"Status","fields":{"id":"1","stage":"2","due":"1799594985","record":"0x2bcd254d2b074b7110a2f1b13fe1a8baaa15522db7d7658aa18cf510a52f573f"}},{"name":"Moderated","fields":{"id":"1","action":"2","record":"0x2bcd254d2b074b7110a2f1b13fe1a8baaa15522db7d7658aa18cf510a52f573f"}}],"hash":"0x733ba7e1fb3119053462b885c18fede5533fe6787f1bea4883e2dab6aaac67b1","block":104,"gas":"0.00004442005565826","gasUsed":"44420","nonce":59,"value":"0","stage":"Đang giao","held":"3","locked":"3","credit":["0","0","0","0","0"],"best":"3","leader":"An","bids":1,"opened":1,"fees":"0","penalties":"0"},{"n":1,"headline":"Giao thành công, bắt đầu 48 giờ","note":"Người mua có thể xác nhận hoặc khiếu nại. Hợp đồng dựa trên xác nhận của dịch vụ, không quan sát được kiện hàng.","method":"shipping","actor":"Dịch vụ","sender":"0x70997970C51812dc3A010C7d01b50e0d17dc79C8","events":[{"name":"Status","fields":{"id":"1","stage":"3","due":"1799162986","record":"0x2bcd254d2b074b7110a2f1b13fe1a8baaa15522db7d7658aa18cf510a52f573f"}},{"name":"Moderated","fields":{"id":"1","action":"3","record":"0x2bcd254d2b074b7110a2f1b13fe1a8baaa15522db7d7658aa18cf510a52f573f"}}],"hash":"0x12d19c3757a898662fb2bdb6bf72665f6a2d3bc143cde6aca0ed409eeb8282e1","block":105,"gas":"0.00004212004620564","gasUsed":"42120","nonce":60,"value":"0","stage":"Đã giao","held":"3","locked":"3","credit":["0","0","0","0","0"],"best":"3","leader":"An","bids":1,"opened":1,"fees":"0","penalties":"0"},{"n":1,"headline":"Giải ngân sau 48 giờ","note":"Không có tranh chấp. Dịch vụ gọi expire sau hạn. 3 ETH được chia thành 2,94 ETH cho người bán và 0,06 ETH phí.","method":"expire","actor":"Dịch vụ","sender":"0x70997970C51812dc3A010C7d01b50e0d17dc79C8","events":[{"name":"Status","fields":{"id":"1","stage":"7","due":"0","record":"0x0000000000000000000000000000000000000000000000000000000000000000"}},{"name":"Settled","fields":{"id":"1","refund":"0","sellerNet":"2940000000000000000","fee":"60000000000000000","fault":"0"}}],"hash":"0xe66cc00ada0ba3ff8adcf5b9e18ddd608e213326ccfa3a0e86eeda520fde377b","block":106,"gas":"0.000150824144941864","gasUsed":"150824","nonce":61,"value":"0","stage":"Đã phân bổ","held":"3","locked":"0","credit":["0.06","2.94","0","0","0"],"best":"3","leader":"An","bids":1,"opened":1,"fees":"0.06","penalties":"0"}]},{"title":"Bằng giá","address":"0xDDEec1224034F4A68A2697eF13379a014fa60261","steps":[{"n":1,"headline":"Admin mở phiên bán laptop","note":"Giá khởi điểm 1 ETH, cọc chung 0,2 ETH. Admin ký sau khi duyệt. Hợp đồng lưu địa chỉ người bán, ba hạn và mã băm điều khoản. Cả ba giai đoạn demo dài 10 phút.","method":"create","actor":"Admin","sender":"0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266","events":[{"name":"Created","fields":{"id":"1","product":"0xa6546e76b56cc732ed3bdf7d875bdbbd74a015fac4f16da882472837ceb335a3","request":"0x4ce2c460d532d1d5570a8c2d0a3772d3fea7768e63e70f122d2c596e092ba146","seller":"0x90F79bf6EB2c4f870365E785982E1f101E93b906","terms":"0xfe12258a749c9712cb4d6d33c41eeec60c1c825b9f57f7285f1e970a47cd4b56"}}],"hash":"0x2e19892de783c8ac19c79abf9ac8c7f8b9ccda2dcce4f8b3b6bf90da7f25e147","block":112,"gas":"0.000254305114182945","gasUsed":"254305","nonce":14,"value":"0","stage":"Đang đấu giá","held":"0","locked":"0","credit":["0","0","0","0","0"],"best":"0","bids":0,"opened":0,"fees":"0","penalties":"0"},{"n":1,"headline":"An nộp cọc và giấu giá","note":"Trước khi ký, bản sao được mã hóa rồi giải mã thử. Trên chuỗi chỉ có cam kết, chữ ký xác nhận và khoản cọc như nhau. Số ETH gửi lúc này không tiết lộ giá đặt.","method":"commit","actor":"An","sender":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65","events":[{"name":"Committed","fields":{"id":"1","wallet":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65"}}],"hash":"0xfd271226b745fbb0eb23eb8d2146e5944fbfdb1172cb30c00f4c334e988fb6c5","block":113,"gas":"0.000116067045730398","gasUsed":"116067","nonce":21,"value":"0.2","stage":"Đang đấu giá","held":"0.2","locked":"0.2","credit":["0","0","0","0","0"],"best":"0","bids":1,"opened":0,"fees":"0","penalties":"0","digest":"0x8af894bcb5e5c045c1eebcdd0d4800b2be265fcd33dde49ab8d63051ce4498fe"},{"n":1,"headline":"Bình nộp cọc và giấu giá","note":"Trước khi ký, bản sao được mã hóa rồi giải mã thử. Trên chuỗi chỉ có cam kết, chữ ký xác nhận và khoản cọc như nhau. Số ETH gửi lúc này không tiết lộ giá đặt.","method":"commit","actor":"Bình","sender":"0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc","events":[{"name":"Committed","fields":{"id":"1","wallet":"0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc"}}],"hash":"0x7eaa38b77d32cf8f139ac0149a598ff9f532c76ea559c5563e061474d1786481","block":114,"gas":"0.000098979034246734","gasUsed":"98979","nonce":4,"value":"0.2","stage":"Đang đấu giá","held":"0.4","locked":"0.4","credit":["0","0","0","0","0"],"best":"0","bids":2,"opened":0,"fees":"0","penalties":"0","digest":"0x9feb0dd91c44f90612dc29156b8c926ab5bec66b0d4b8e80c0c9e9a1655cb984"},{"n":1,"headline":"An thay cam kết, không cọc lại","note":"Ví ký mã băm mới. Số người đặt giữ nguyên. Thứ tự ưu tiên đổi theo lần cập nhật. Tệp của cam kết trước không còn mở được giá.","method":"updateBid","actor":"An","sender":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65","events":[{"name":"BidUpdated","fields":{"id":"1","wallet":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65","previous":"0x8af894bcb5e5c045c1eebcdd0d4800b2be265fcd33dde49ab8d63051ce4498fe","digest":"0x1bf270261f0093df0f241f4a9e8cd2f6bea0bbdc62e3b4719cda8e854b157a60"}}],"hash":"0xb3266be61e776f8d10412d6fba2475199854090c8aac3ef746198cae7fa93b38","block":115,"gas":"0.00008039002443856","gasUsed":"80390","nonce":22,"value":"0","stage":"Đang đấu giá","held":"0.4","locked":"0.4","credit":["0","0","0","0","0"],"best":"0","bids":2,"opened":0,"fees":"0","penalties":"0","digest":"0x1bf270261f0093df0f241f4a9e8cd2f6bea0bbdc62e3b4719cda8e854b157a60"},{"n":1,"headline":"An mở giá 3 ETH","note":"Ví công khai giá và salt. Hợp đồng băm lại dữ liệu, kiểm tra giá sàn và so với cam kết hiện hành. Không nộp thêm ETH. Bình chốt mức 3 trước lần sửa của An, nên Bình được ưu tiên khi bằng giá.","method":"reveal","actor":"An","sender":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65","events":[{"name":"Revealed","fields":{"id":"1","wallet":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65","price":"3000000000000000000"}}],"hash":"0x641003665f2df369c0a3ef5cdc3f6341e5e96ceaed09733dd44ba0935973219f","block":116,"gas":"0.000150898040289766","gasUsed":"150898","nonce":23,"value":"0","stage":"Đang đấu giá","held":"0.4","locked":"0.4","credit":["0","0","0","0","0"],"best":"3","leader":"An","bids":2,"opened":1,"fees":"0","penalties":"0","digest":"0x1bf270261f0093df0f241f4a9e8cd2f6bea0bbdc62e3b4719cda8e854b157a60"},{"n":1,"headline":"Bình mở giá 3 ETH","note":"Ví công khai giá và salt. Hợp đồng băm lại dữ liệu, kiểm tra giá sàn và so với cam kết hiện hành. Không nộp thêm ETH. Bình chốt mức 3 trước lần sửa của An, nên Bình được ưu tiên khi bằng giá.","method":"reveal","actor":"Bình","sender":"0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc","events":[{"name":"Revealed","fields":{"id":"1","wallet":"0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc","price":"3000000000000000000"}}],"hash":"0x67b9ee3b6a4a50100e0390fd8b6a5f03e497e26e04f8bcbcf3653b63ff2b0ee9","block":117,"gas":"0.000079876018690984","gasUsed":"79876","nonce":5,"value":"0","stage":"Đang đấu giá","held":"0.4","locked":"0.4","credit":["0","0","0","0","0"],"best":"3","leader":"Bình","bids":2,"opened":2,"fees":"0","penalties":"0","digest":"0x9feb0dd91c44f90612dc29156b8c926ab5bec66b0d4b8e80c0c9e9a1655cb984"},{"n":1,"headline":"Chốt kết quả đấu giá","note":"Giá hợp lệ cao nhất thắng và phải trả đúng giá đã mở. Người thắng chuyển sang Đơn hàng. Chốt là thao tác công khai, ví khác cũng có thể gọi.","method":"finalize","actor":"Admin","sender":"0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266","events":[{"name":"Finalized","fields":{"id":"1","winner":"0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc","best":"3000000000000000000","forfeited":"0"}}],"hash":"0x30277fe039ac2d26d879ddb4411abfd9ff5130e4ea41cc2cdd596fb0f1319fb3","block":118,"gas":"0.000065427013412535","gasUsed":"65427","nonce":15,"value":"0","stage":"Chờ thanh toán","held":"0.4","locked":"0.4","credit":["0","0","0","0","0"],"best":"3","leader":"Bình","bids":2,"opened":2,"fees":"0","penalties":"0"}]}]
+    const el = (id) => document.getElementById(id)
+    const text = (id, value) => (el(id).textContent = value)
+    const fmt = (v) => String(v).replace('.', ',')
+    let run = 0,
+      index = 0,
+      timer
+    const roles = ['Quỹ', 'Người bán', 'An', 'Bình', 'Chi']
+    const num = (n) => String(n + 1).padStart(2, '0')
+    runs.forEach((r, i) => el('scenario').add(new Option(num(i) + '　' + r.title, i)))
+    function stop() {
+      clearInterval(timer)
+      timer = null
+      text('play', 'Tự chạy')
+    }
+    function choose(i) {
+      stop()
+      run = i
+      index = 0
+      el('scenario').value = i
+      el('list').replaceChildren()
+      el('mobile').replaceChildren()
+      runs[i].steps.forEach((s, j) => {
+        const b = document.createElement('button')
+        b.innerHTML = '<span>' + num(j) + '</span>' + s.headline
+        b.onclick = () => {
+          stop()
+          index = j
+          paint()
+        }
+        el('list').append(b)
+        el('mobile').add(new Option(num(j) + ' · ' + s.headline, j))
+      })
+      paint()
+    }
+    function paint() {
+      const r = runs[run],
+        s = r.steps[index],
+        last = index === r.steps.length - 1
+      text('counter', 'Bước ' + (index + 1) + ' / ' + r.steps.length + '　·　Phiên #' + s.n)
+      el('progress').value = (index + 1) / r.steps.length
+      el('mobile').value = index
+      Array.from(el('list').children).forEach((b, j) => b.classList.toggle('active', j === index))
+      const list = el('list'),
+        b = list.children[index]
+      if (
+        b.offsetTop - list.offsetTop + b.offsetHeight > list.scrollTop + list.clientHeight ||
+        b.offsetTop - list.offsetTop < list.scrollTop
+      )
+        list.scrollTop = b.offsetTop - list.offsetTop - 90
+      text('meth', s.method + '()')
+      text('status', s.stage)
+      text('heading', s.headline)
+      text('note', s.note)
+      text('who', s.actor)
+      text('value', fmt(s.value))
+      text('bids', s.opened + ' / ' + s.bids)
+      text('balance', 'Trong hợp đồng · ' + fmt(s.held) + ' ETH')
+      text('locked', 'Đang giữ · ' + fmt(s.locked) + ' ETH')
+      el('funds').innerHTML = s.credit
+        .map(
+          (v, i) =>
+            '<div class="' +
+            (+v ? 'money' : '') +
+            '"><small>' +
+            roles[i] +
+            '</small><b>' +
+            fmt(v) +
+            '</b></div>',
+        )
+        .join('')
+      text(
+        'revenue',
+        'Quỹ đã thu lũy kế · Phí ' + fmt(s.fees) + ' ETH + phạt ' + fmt(s.penalties) + ' ETH',
+      )
+      text(
+        'best',
+        s.leader ? 'Giá cao nhất · ' + s.leader + ' · ' + fmt(s.best) + ' ETH' : 'Chưa có giá mở',
+      )
+      text(
+        'tx',
+        'Khối ' + s.block + '　·　' + s.events.map((x) => x.name).join(' + ') + '　·　Xem biên lai',
+      )
+      text(
+        'facts',
+        [
+          'Hợp đồng   ' + r.address,
+          'Giao dịch  ' + s.hash,
+          'Người ký   ' + s.actor + ' · ' + s.sender,
+          'Nonce      ' + s.nonce,
+          'Gas dùng   ' + s.gasUsed,
+          'Phí gas    ' + s.gas + ' ETH',
+          s.digest ? 'Cam kết    ' + s.digest : '',
+          JSON.stringify(s.events, null, 2),
+        ].join('\n'),
+      )
+      el('prev').disabled = index === 0
+      text('next', last ? 'Xem lại ↺' : 'Tiếp theo →')
+      if (last) stop()
+    }
+    el('scenario').onchange = (e) => choose(+e.target.value)
+    el('mobile').onchange = (e) => {
+      stop()
+      index = +e.target.value
+      paint()
+    }
+    el('next').onclick = () => {
+      stop()
+      index = (index + 1) % runs[run].steps.length
+      paint()
+    }
+    el('prev').onclick = () => {
+      stop()
+      index = Math.max(0, index - 1)
+      paint()
+    }
+    el('play').onclick = () => {
+      if (timer) return stop()
+      if (index === runs[run].steps.length - 1) {
+        index = 0
+        paint()
+      }
+      text('play', 'Tạm dừng')
+      timer = setInterval(() => {
+        index++
+        paint()
+      }, 6500)
+    }
+    choose(0)
+  </script>
+</html>

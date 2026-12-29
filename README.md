@@ -4,6 +4,19 @@
 
 Đồ án chạy cục bộ trong Docker Desktop. Mở [Bidora](http://127.0.0.1:3080) khi ba dịch vụ đang chạy. Sau khi đăng nhập, chọn **Hardhat tích hợp** để demo không cần tiện ích hoặc **MetaMask** để tự ký. Xem [hướng dẫn chuyển chế độ](DEMO.md). Các bước cài tiện ích chỉ dành cho chế độ MetaMask. Không dùng ví chứa tiền thật.
 
+## Demo tương tác về blockchain
+
+[Tải bản phát lại ngoại tuyến](https://github.com/GreatKinta/bidora/raw/refs/heads/main/docs/Bidora-Blockchain.html) rồi mở bằng trình duyệt. Chọn một trong tám tình huống, bấm **Tiếp theo** hoặc **Tự chạy**. Bấm dòng **Xem biên lai** để đọc sự kiện, nonce, phí gas và mã giao dịch. Ở tình huống đầu tiên, so sánh bước 9 và 10 để phân biệt ghi có và rút tiền, sau đó xem bước 15 để đối chiếu phí với cọc bị phạt.
+
+Để tạo lại bản phát từ mã nguồn trong PowerShell, chạy tại thư mục dự án với Docker Desktop đang mở.
+
+```powershell
+docker compose build
+docker run --rm --network none -v "${PWD}/docs:/app/dist" bidora-local:2 node scripts/blockchain-demo.cjs
+```
+
+Script triển khai hợp đồng V2 riêng cho mỗi tình huống trên Hardhat trong bộ nhớ, kiểm tra số dư và tạo `docs/Bidora-Blockchain.html`. Các giao dịch cấp quyền ban đầu nằm ngoài 78 bước minh họa. Script dùng ví thử, chạy mã sao lưu của trình duyệt, mô phỏng chữ ký dịch vụ và hồ sơ, không gọi API của sàn. Các mã giao dịch thay đổi sau mỗi lần tạo lại. Chỉ thực hiện trên dữ liệu demo.
+
 ## Mở trên Windows
 
 1. Mở Docker Desktop ở chế độ Linux containers. Nhấp đúp **Mo-Bidora.cmd** trong thư mục project. Nếu chuyển sang máy khác, clone kho GitHub và chạy lệnh build bên dưới lần đầu.
