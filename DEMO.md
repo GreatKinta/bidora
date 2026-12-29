@@ -2,6 +2,24 @@
 
 **Mục tiêu:** Tự tạo một người bán và ba người mua. Admin mở phiên thứ nhất để bán thành công, sau đó mở phiên thứ hai để chứng minh cách xử lý vi phạm. Chỉ dùng ETH thử nghiệm ở mạng Hardhat 31337.
 
+## Video demo V2
+
+[Xem hoặc tải video có chú thích tiếng Việt, 2 phút 45 giây](docs/Bidora-V2-Demo.mp4). Các ảnh chụp từ những phiên thử độc lập trên Hardhat dùng ví mô phỏng và Mailpit. Video không có âm thanh.
+
+| Mốc | Nội dung |
+|---|---|
+| 00:00 | Đăng ký, OTP và liên kết ví |
+| 00:20 | KYC mô phỏng và Admin duyệt hồ sơ |
+| 00:35 | Đăng bán, kiểm duyệt, cam kết và sao lưu giá |
+| 00:55 | Hủy phiên, hoàn cọc và email nhắc hạn |
+| 01:10 | Khôi phục tệp, mở giá, thanh toán và giao hàng |
+| 01:40 | Xác nhận, tính phí sàn và đánh giá |
+| 01:55 | Tranh chấp và hoàn một phần |
+| 02:10 | Trả hàng và hoàn đủ |
+| 02:25 | Vi phạm, rút tiền, tự động giải ngân và đối chiếu |
+
+**Chỉ dùng thông tin mô phỏng.** Có thể nhập số 000000000124 nếu chưa dùng, ngày sinh 01/01/2000 và chọn cùng ảnh [sản phẩm mẫu](frontend/public/lots/1.jpg) cho ba ô. Không tải CCCD hoặc ảnh chân dung thật. Hệ thống lưu hồ sơ trong cơ sở dữ liệu cục bộ để Admin duyệt thủ công.
+
 ## 1. Kiểm tra hệ thống
 
 Trên máy đã cài project, mở [Bidora](http://127.0.0.1:3080). Nếu web chưa chạy, mở Docker Desktop rồi nhấp đúp **Mo-Bidora.cmd**. Khi clone từ GitHub lần đầu, mở PowerShell tại thư mục chứa compose.yaml và chạy:
