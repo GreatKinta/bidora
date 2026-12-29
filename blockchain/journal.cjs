@@ -25,6 +25,12 @@ module.exports = function persistentChain(dir) {
     const checks=require('./call-check.cjs')(rpc)
     const head = () => rpc('eth_getBlockByNumber', ['latest', false])
     let tip = await head()
+    const prepareClock=require('./lot-clock.cjs')
+    const clocks=[]
+    async function shift(clock){
+      for(const change of clock.changes)await rpc('hardhat_setStorageAt',change)
+      clocks.push({address:clock.address,lot:clock.lot,next:clock.next,stamp:clock.now,block:Number(tip.number)+1})
+    }
     let offset = 0
     for (const { id, entry } of db.prepare('SELECT * FROM journal ORDER BY id').iterate()) {
       const e = JSON.parse(entry)
@@ -32,6 +38,7 @@ module.exports = function persistentChain(dir) {
         await rpc(e.method, e.params)
         continue
       }
+      if(e.clock)await shift(e.clock)
       await rpc('evm_setNextBlockTimestamp', [Number(e.timestamp)])
       try {
         await rpc(e.method, e.params)
@@ -58,6 +65,13 @@ module.exports = function persistentChain(dir) {
       if (method === 'bidora_status') return { run, block: Number(tip.number) }
       if(method==='eth_call')return checks.call(params,tip.hash)
       if(method==='bidora_diagnostics')return {...checks.counts}
+      if(method==='bidora_clocks')return clocks
+      let clock
+      if(method==='bidora_advanceLot'){
+        clock=await prepareClock(rpc,checks,tip,params)
+        method='evm_mine'
+        params=[]
+      }
       const mine = method === 'evm_mine'
       const balance = method === 'hardhat_setBalance'
       if (!mine && !balance && !['eth_sendTransaction', 'eth_sendRawTransaction'].includes(method)) {
@@ -71,11 +85,13 @@ module.exports = function persistentChain(dir) {
       checks.clear()
       let result, failure
       try {
+        if(clock)await shift(clock)
         result = await rpc(method, params)
       } catch (err) {
         failure = err
       }
       try {
+        if(clock&&failure)throw failure
         if (balance) {
           if (!failure) save.run(JSON.stringify({ method, params }))
         } else {
@@ -86,7 +102,7 @@ module.exports = function persistentChain(dir) {
               throw Error('Unexpected block sequence')
             const { number, timestamp, stateRoot, receiptsRoot } = block
             save.run(JSON.stringify({
-              method, params: mine ? [] : params, number, timestamp, stateRoot, receiptsRoot,
+              clock, method, params: mine ? [] : params, number, timestamp, stateRoot, receiptsRoot,
               blockHash: block.hash, hash: block.transactions[0], reverted: !!failure,
               offset: Number(await rpc('evm_increaseTime', [0])),
             }))

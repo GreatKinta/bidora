@@ -10,7 +10,7 @@ for (const version of ['V1', '']) {
         settings: {
           optimizer: { enabled: true, runs: 200 },
           viaIR: true,
-          outputSelection: { '*': { '*': ['abi', 'evm.bytecode.object'] } },
+          outputSelection: { '*': { '*': ['abi', 'evm.bytecode.object', 'storageLayout'] } },
         },
       }),
     ),
@@ -21,7 +21,11 @@ for (const version of ['V1', '']) {
   fs.mkdirSync('.local', { recursive: true })
   fs.writeFileSync(
     '.local/contract' + version + '.json',
-    JSON.stringify({ abi: c.abi, bytecode: '0x' + c.evm.bytecode.object }),
+    JSON.stringify({
+      abi: c.abi,
+      storageLayout: c.storageLayout,
+      bytecode: '0x' + c.evm.bytecode.object,
+    }),
   )
   console.log('Bidora compiled', version, solc.version())
 }

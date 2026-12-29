@@ -410,8 +410,14 @@ app.post('/api/advance', auth, admin, async (req, res) => {
     if (req.body.preview === true) return res.json({ ...plan, token })
     if (req.body.token !== token || (await rpc.getBlockNumber()) !== plan.block)
       fail('Mốc hoặc danh sách phiên đã thay đổi. Xem lại cảnh báo trước khi tua.', 409)
-    await rpc.send('evm_setNextBlockTimestamp', [plan.next])
-    await rpc.send('evm_mine', [])
+    const address = n <= offset ? legacy.target : chain.target
+    try {
+      await rpc.send('bidora_advanceLot', [address.toLowerCase(), n, plan.next, plan.block])
+    } catch (err) {
+      if (/stale demo/i.test(err.message))
+        fail('Mốc đã thay đổi. Hãy tải lại phiên trước khi tua.', 409)
+      throw err
+    }
     await sync()
     checked = 0
     res.json({ ok: true })

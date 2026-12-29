@@ -492,6 +492,16 @@ export function Detail() {
               </div>
             ))}
           </div>
+          {l.advances?.length > 0 && (
+            <details>
+              <summary>Đã tua riêng phiên này · {l.advances.length} lần</summary>
+              {l.advances.map((a) => (
+                <p key={a.block}>
+                  Khối {a.block} · Hạn {date(a.next)} được đưa về {date(a.stamp)}
+                </p>
+              ))}
+            </details>
+          )}
           {((p >= 2 && p < 7) || l.stage > 0) && (
             <div>
               {l.winner ? (

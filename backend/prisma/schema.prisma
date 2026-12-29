@@ -104,6 +104,7 @@ model Incident {
   kind String
   stamp Int
   points Int
+  demoReleased Boolean @default(false)
   @@index([userId])
 }
 model Mail {

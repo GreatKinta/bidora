@@ -1,7 +1,7 @@
 import { id } from 'ethers'
 import { send, register, run, rpc } from './chain.js'
 import { mail } from './access.js'
-import { penalty, reminderSlot } from './policy.js'
+import { penalty, reminderSlot, shipmentPenalty } from './policy.js'
 const day = 86400
 const permanent = 2147483647
 export function worker({ db, getMarket }) {
@@ -220,7 +220,7 @@ export function worker({ db, getMarket }) {
         const fake = hist.filter((i) => i.kind === 'FAKE')
         const recheck = !!fake.length && fake.at(-1).stamp > u.restoredAt
         const sellUntil = Math.max(
-          penalty(hist.filter((i) => i.kind === 'NO_SHIP')),
+          shipmentPenalty(u, hist),
           fake.length > 1 ? permanent : fake.length ? fake[0].stamp + 30 * day : 0,
         )
         const reputation = hist.reduce((s, e) => Math.max(0, Math.min(100, s - e.points)), 100)

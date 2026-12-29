@@ -27,7 +27,7 @@ module.exports = function callCheck(rpc) {
     if (receipt?.status !== '0x1' || !receipt.contractAddress) return
     const selectors = new Set()
     new Interface(version.abi).forEachFunction((f) => selectors.add(f.selector))
-    contracts.set(receipt.contractAddress.toLowerCase(), { selectors })
+    contracts.set(receipt.contractAddress.toLowerCase(), { selectors, version })
   }
   async function call(params, head) {
     const [input, tag = 'latest'] = params
@@ -76,6 +76,9 @@ module.exports = function callCheck(rpc) {
       } catch {
         console.warn('Bidora: selector diagnostics unavailable for this block')
       }
+    },
+    artifact(address) {
+      return contracts.get(address)?.version
     },
     counts,
     clear() {

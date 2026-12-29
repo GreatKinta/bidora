@@ -97,7 +97,7 @@ Với từng tài khoản mới:
 ## 5. Bán thành công, giữ tiền và giao hàng
 
 1. Trong phiên vừa tạo, A đặt 1.2 ETH, B đặt 1.5 ETH, C đặt 1.8 ETH. Từng người nhập mật khẩu sao lưu riêng từ 10 ký tự, bấm **Lưu tệp mở giá**, giữ riêng JSON rồi bấm **Cam kết và cọc**. Xác nhận 0.2 ETH trong MetaMask. Kiểm tra đã ghi 3 cam kết.
-2. Admin chọn **Demo · Tua tới mốc tiếp theo** để xem trước những phiên bị ảnh hưởng trên **toàn mạng**. Bấm **Giữ nguyên** để hủy, hoặc **Xác nhận tua** sau khi kiểm tra. Nếu có khối mới, hãy xem lại danh sách. Kiểm tra Mailpit có nhắc mở giá. Nếu dùng phiên kéo dài trên 1 giờ, có thể quan sát cả nhắc trước hạn 1 giờ và 15 phút bằng cách chờ đồng hồ chạy bình thường.
+2. Admin chọn **Demo · Tua tới mốc tiếp theo** để xem trước hạn của **riêng phiên đang xem**. Bấm **Giữ nguyên** để hủy, hoặc **Xác nhận tua** sau khi kiểm tra. Nếu có khối mới, hãy xem lại danh sách. Kiểm tra Mailpit có nhắc mở giá. Nếu dùng phiên kéo dài trên 1 giờ, có thể quan sát cả nhắc trước hạn 1 giờ và 15 phút bằng cách chờ đồng hồ chạy bình thường.
 3. A và B nạp đúng JSON. C dùng mật khẩu và **Khôi phục từ bản sao lưu**. Mỗi người chọn **Xác nhận mở giá** rồi ký. Kiểm tra màn hình đã mở 3/3. Không tua trước khi xong.
 4. Admin tua lần hai và chọn **Chốt kết quả**. C kiểm tra email thanh toán, nhập người nhận, số điện thoại và địa chỉ giả, thanh toán thêm 1.6 ETH. Hợp đồng giữ 1.8 ETH. A và B **Nhận lại cọc** rồi rút từ trang tài khoản.
 5. D mở **Đơn hàng**, vào đúng phiên, chọn **Gửi mã vận đơn**. Nhập hãng, mã minh họa và địa chỉ nhận trả hàng. Admin chọn **Xác nhận bàn giao**, sau đó **Xác nhận giao thành công**. Mỗi thao tác cần nhập nội dung xác nhận.
@@ -109,7 +109,7 @@ Tạo sản phẩm khác với cọc 0.2 ETH. Lần này A cam kết 2.5 ETH nh�
 
 ## 7. Các tình huống nâng cao
 
-Mỗi nhánh dưới đây dùng một phiên độc lập. Tạo phiên sau khi đã tua xong phiên trước. Tránh thử hàng giả trên tài khoản cần tiếp tục dùng để bán.
+Mỗi nhánh dưới đây dùng một phiên độc lập. Có thể mở song song nhiều phiên và tua từng phiên riêng. Tránh thử hàng giả trên tài khoản cần tiếp tục dùng để bán.
 
 - **Hủy trước thanh toán**. Admin chọn **Hủy phiên và hoàn cọc**, ghi lý do. Mỗi người đã cọc kiểm tra số dư có thể rút, kể cả người chưa mở giá.
 - **Không giao hoặc mất hàng**. Không gửi mã vận đơn và tua 72 giờ để kiểm tra hoàn đủ tiền. Nếu đã bàn giao, tua 7 ngày để xem trạng thái tra soát. Admin chọn **Xác minh thất lạc** và gửi ảnh bằng chứng.

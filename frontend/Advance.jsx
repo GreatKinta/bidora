@@ -19,15 +19,15 @@ export default function Advance({ l }) {
         Demo · {l.paused ? 'Tua tới hạn kiểm duyệt' : 'Tua tới mốc tiếp theo'}
       </button>
       {preview && (
-        <Modal title="Tua giờ toàn mạng" close={close}>
+        <Modal title={'Tua riêng phiên ' + code(l.lot)} close={close}>
           <p>
-            Đến <b>{date(preview.next)}</b> theo giờ Hardhat. Không thể hoàn tác.
+            Đưa hạn <b>{date(preview.next)}</b> về hiện tại. Các phiên khác giữ nguyên lịch.
           </p>
           <div className="notice">
-            <b>{preview.affected.length} phiên qua mốc</b>
+            <b>Chỉ áp dụng cho {code(l.lot)}</b>
             <p>
-              Mọi đồng hồ đều chạy tới thời điểm này. Người chưa mở giá hoặc chưa trả tiền có thể
-              mất cọc.
+              Không thể hoàn tác. Người chưa mở giá hoặc chưa thanh toán trong phiên này có thể mất
+              cọc.
             </p>
           </div>
           <div className="impactList">
@@ -54,7 +54,7 @@ export default function Advance({ l }) {
                 close()
                 act(
                   () => api('advance', { lot: l.lot, token: preview.token }),
-                  'Đã tua thời gian mạng cục bộ',
+                  'Đã tua riêng phiên ' + code(l.lot),
                 )
               }}
             >

@@ -19,3 +19,13 @@ export function reminderSlot(now, start, end) {
   if (delta <= 3600 && end - start > 3600) return '60'
   return 'start'
 }
+
+// Waive only the current temporary shipping suspension. Keep every strike for
+// scoring and future escalation. No effect on counterfeit or buyer sanctions.
+export function shipmentPenalty(user, history) {
+  const events = history.filter((e) => e.kind === 'NO_SHIP')
+  const until = penalty(events)
+  return user.email === 'seller@bidora.local' && events.at(-1)?.demoReleased && until !== permanent
+    ? 0
+    : until
+}

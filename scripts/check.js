@@ -302,9 +302,22 @@ async function main() {
     await user('backup/' + n, undefined, 404)
   }
   const next = async (n) => {
+    const start = await admin('market?refresh=1')
+    const others = (m) =>
+      m.lots
+        .filter((l) => l.lot !== n)
+        .map((l) => [l.lot, l.bidEnd, l.revealEnd, l.payEnd, l.due, l.paused, l.advances])
     const { token, affected } = await admin('advance', { lot: n, preview: true })
     assert.equal(affected[0].lot, n)
-    return admin('advance', { lot: n, token })
+    assert.equal(affected.length, 1)
+    await admin('advance', { lot: n, token })
+    const end = await admin('market?refresh=1')
+    assert.deepEqual(others(end), others(start))
+    assert(end.clock >= start.clock && end.clock - start.clock < 30)
+    assert.equal(
+      end.lots.find((l) => l.lot === n).advances.length,
+      start.lots.find((l) => l.lot === n).advances.length + 1,
+    )
   }
   const stop = (child, signal = 'SIGTERM') =>
     new Promise((resolve) => {
@@ -337,6 +350,9 @@ async function main() {
       after.block,
     )
   }
+  await assert.rejects(
+    rpc.send('bidora_advanceLot', [c.target.toLowerCase(), lot, 0, await rpc.getBlockNumber()]),
+  )
   const stalePreview = await admin('advance', { lot, preview: true })
   await bid(lot)
   await admin('advance', { lot, token: stalePreview.token }, 409)
@@ -375,6 +391,7 @@ async function main() {
   await bid(final)
   await next(final)
   await restart()
+  assert.equal((await admin('market')).lots.find((l) => l.lot === final).advances.length, 1)
   await sendLocal(other, 'reveal', [final, ethers.parseEther('2'), ethers.ZeroHash])
   await next(final)
   const { proof } = await other('orders/' + final, {
@@ -387,6 +404,9 @@ async function main() {
   await stranger(order, undefined, 403)
   await user(order, { kind: 'track', note: 'VN12345' }, 400)
   await user(order, { kind: 'track', note: 'VN12345', returnAddress: '123 Demo Street' })
+  await next(final)
+  assert.equal((await c.orders(final)).stage, 1n)
+  assert((await c.orders(final)).due <= BigInt((await admin('market')).clock))
   assert((await other(order)).records.some((r) => r.note.includes('123 Demo Street')))
   await admin(order, { kind: 'accept', note: 'Đã bàn giao' })
   await admin(order, { kind: 'deliver', note: 'Giao thành công' })

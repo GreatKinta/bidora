@@ -57,7 +57,13 @@ Quỹ nhận toàn bộ cọc vi phạm. Với đơn đã thanh toán, hợp đ�
 
 Mặc định `MAIL_MODE=demo` chuyển thư tới [Mailpit](http://127.0.0.1:8025), hộp thư chung không có mật khẩu trên máy demo. Để gửi thư thật, sao chép `.env.example` thành `.env`, cấu hình SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM và đặt `MAIL_MODE=smtp`. Chỉ dùng địa chỉ được phép nhận thư. Chạy lại `docker compose up -d --wait`. Không đưa tệp .env vào Git.
 
-Dịch vụ nền xử lý mốc đến hạn và gửi nhắc mở giá, thanh toán khi bắt đầu, trước hạn 1 giờ và 15 phút. Bỏ qua mốc đã qua, gộp mốc trùng trên phiên ngắn. OTP tính bằng giờ thật. Hạn đấu giá và giao hàng tính bằng giờ Hardhat. **Nút tua tác động toàn mạng**. Lệnh `docker compose exec -T app npm run next -- 10` chỉ liệt kê các phiên bị ảnh hưởng khi tua tới mốc của phiên 10. Admin cần xác nhận trên giao diện. Thay số bằng mã phiên thực tế. Cần giữ dịch vụ app và chain hoạt động để tự xử lý hoặc chờ đồng bộ sau khi mở lại.
+Dịch vụ nền xử lý mốc đến hạn và gửi nhắc mở giá, thanh toán khi bắt đầu, trước hạn 1 giờ và 15 phút. Bỏ qua mốc đã qua, gộp mốc trùng trên phiên ngắn. OTP tính bằng giờ thật. Hạn đấu giá và giao hàng tính bằng giờ Hardhat. **Nút tua chỉ áp dụng cho phiên đang xem**. Lệnh `docker compose exec -T app npm run next -- 10` chỉ xem trước mốc tiếp theo của phiên 10. Admin cần xác nhận trên giao diện. Thay số bằng mã phiên thực tế. Cần giữ dịch vụ app và chain hoạt động để tự xử lý hoặc chờ đồng bộ sau khi mở lại.
+
+### Tua riêng một phiên trên Docker
+
+Trong trang chi tiết, Admin chọn **Demo · Tua tới mốc tiếp theo**. Kiểm tra mã phiên và hạn sắp tới trước khi xác nhận. Hệ thống đưa hạn đó về hiện tại, dời các hạn tiếp theo của phiên cùng một khoảng để giữ nguyên thời lượng từng giai đoạn. Hạn đã qua không thay đổi. Khi đơn đang giao hoặc phiên đang tạm dừng, chỉ mốc xử lý tương ứng được điều chỉnh. Trang chi tiết lưu lại từng lần tua theo số khối.
+
+Đây là tiện ích mô phỏng cục bộ. Hardhat dùng sơ đồ lưu trữ từ trình biên dịch của hợp đồng đã nhận diện để chỉnh các trường thời hạn và ghi một khối trống. Nhật ký Docker phát lại các thay đổi khi khởi động. Thao tác này không phải giao dịch Ethereum và không áp dụng trên mạng thật. Các phiên khác tiếp tục chạy theo thời gian bình thường. Quy tắc chung về tài khoản, xử phạt và kiểm duyệt vẫn áp dụng. Khi nâng cấp, cập nhật cả app và chain.
 
 ## Theo dõi phiên và đối soát
 

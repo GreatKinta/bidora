@@ -415,6 +415,7 @@ export async function snapshot(db) {
     include,
     orderBy: { lot: 'asc' },
   })
+  const clocks = persistent ? await rpc.send('bidora_clocks', []) : []
   const lots = await Promise.all(
     rows.map(async (row) => {
       const n = row.lot,
@@ -432,6 +433,9 @@ export async function snapshot(db) {
         ...publicRow,
         seller: { name: row.seller.name, wallet: l.seller.toLowerCase() },
         legacy: prior,
+        advances: clocks.filter(
+          (c) => c.lot === n && c.address === (prior ? legacy : chain).target.toLowerCase(),
+        ),
         paused: Number(paused),
         fake,
         collected,

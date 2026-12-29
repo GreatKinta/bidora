@@ -37,6 +37,8 @@ Bài thử trình duyệt tách khỏi Test.cmd. Để kiểm tra thủ công, l
 ## Đối soát và công cụ demo
 
 - `npm run check` kiểm tra trạng thái hoàn một phần, hoàn đủ, số tiền giữ hộ, gộp sự kiện trùng giao dịch, rút gộp và phân biệt địa chỉ hợp đồng.
+- Sau mỗi lần tua, đối chiếu thời hạn và nhật ký của các phiên khác, kể cả khi tua hạn gửi hàng hoặc kiểm duyệt. Xác nhận thời gian mạng không nhảy đến hạn của phiên. Khởi động lại để kiểm tra phát lại nhật ký.
+- Kiểm tra miễn một lần khóa tạm do không gửi hàng cho tài khoản mẫu. Giữ lịch sử để tính mức phạt lần sau.
 - Kiểm tra yêu cầu tua thiếu xác nhận, bản xem trước cũ sau khi có giá mới, quyền tạo mẫu, tạo lặp và khôi phục chuỗi sau khi tạo mẫu.
 - Kiểm tra mã hàm RPC không hợp lệ trả lỗi, không tạo khối, hàm đọc hợp lệ vẫn hoạt động. Mô phỏng lỗi StackOverflow bằng hàm giả để kiểm tra việc gọi lại khi đổi khối.
 - Kiểm tra giao diện trên bản sao Docker ở 390 px và màn hình máy tính. So sánh biên lai với tiền đã nộp, tiền hoàn, gas và khối rút. Thử in PDF, chuyển tab xét duyệt, tạo lại mẫu, hủy và xác nhận tua.

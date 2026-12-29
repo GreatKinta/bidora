@@ -22,7 +22,7 @@ test('refunds, sales, escrow and cancellations remain distinct', () => {
     { sales: 3, full: 1, partial: 1, volume: 890n, refunds: 310n, held: 300n },
   )
 })
-test('preview includes global deadlines and excludes settled lots', () => {
+test('preview advances only the requested lot', () => {
   const plan = timePreview(
     {
       clock: 10,
@@ -38,7 +38,7 @@ test('preview includes global deadlines and excludes settled lots', () => {
   )
   assert.deepEqual(
     plan.affected.map((a) => a.lot),
-    [1, 2, 4],
+    [1],
   )
 })
 test('receipt deduplicates logs and distinguishes credit from aggregate withdrawal', () => {

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { penalty, reminderSlot } from '../backend/policy.js'
+import { penalty, reminderSlot, shipmentPenalty } from '../backend/policy.js'
 
 test('reminders use distinct slots and skip expired or overlapping notices', () => {
   const slot = (t) => reminderSlot(t, 0, 7200)
@@ -22,4 +22,18 @@ test('recurrence uses a rolling 90-day window and a permanent fourth strike', ()
   assert.equal(strikes(0, 89, 90), 97 * d)
   assert.equal(strikes(0, 90), 0)
   assert.equal(strikes(0, 1, 2, 3, 180), 2147483647)
+})
+
+test('one demo shipment release preserves escalation and cannot waive other accounts', () => {
+  const seller = { email: 'seller@bidora.local' }
+  const events = [
+    { kind: 'NO_SHIP', stamp: 1 },
+    { kind: 'NO_SHIP', stamp: 2, demoReleased: true },
+  ]
+  assert.equal(shipmentPenalty(seller, events), 0)
+  assert.equal(shipmentPenalty({ email: 'another@example.com' }, events), 2 + 7 * 86400)
+  events.push({ kind: 'NO_SHIP', stamp: 3 })
+  assert.equal(shipmentPenalty(seller, events), 3 + 30 * 86400)
+  events.push({ kind: 'NO_SHIP', stamp: 4, demoReleased: true })
+  assert.equal(shipmentPenalty(seller, events), 2147483647)
 })

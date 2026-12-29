@@ -50,24 +50,13 @@ export function timePreview(m, lot) {
   const target = m.lots.find((l) => l.lot === lot)
   const next = target && milestones(target).find(([time]) => time > m.clock)?.[0]
   if (!next) return null
-  const affected = m.lots.flatMap((l) => {
-    const crosses = milestones(l).filter(([time]) => time > m.clock && time <= next)
-    return crosses.length
-      ? [
-          {
-            lot: l.lot,
-            title: l.title,
-            steps: crosses.map(([, s]) => s),
-            bids: l.bids,
-            opened: l.opened,
-          },
-        ]
-      : []
-  })
+  const step = milestones(target).find(([time]) => time === next)[1]
   return {
     lot,
     next,
     block: m.block,
-    affected: affected.sort((a, b) => Number(b.lot === lot) - Number(a.lot === lot)),
+    affected: [
+      { lot, title: target.title, steps: [step], bids: target.bids, opened: target.opened },
+    ],
   }
 }
