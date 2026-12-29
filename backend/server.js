@@ -2,6 +2,7 @@ import { validProductImage, productImageLimit, imageTooLarge } from '../shared/p
 import { timePreview } from '../shared/orders.js'
 import { renewSamples } from './chain.js'
 import { demo } from './demo-key.js'
+import { sepayRoutes } from './sepay.js'
 import { bankInfo, bankRoutes } from './bank.js'
 import { localAddress, localWallet } from './local-wallet.js'
 import { access } from './access.js'
@@ -62,7 +63,7 @@ app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff')
   res.setHeader(
     'Content-Security-Policy',
-    "default-src 'self'; img-src 'self' data:; connect-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'",
+    "default-src 'self'; img-src 'self' data: https://vietqr.app; connect-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'",
   )
   if (
     req.method === 'POST' &&
@@ -151,6 +152,7 @@ const ctx = { db, app, key, fail, auth, admin, session, getMarket }
 const sync = worker(ctx)
 localWallet(ctx)
 bankRoutes(ctx)
+sepayRoutes(ctx)
 const issue = access(ctx)
 operations({ ...ctx, sync })
 app.get('/api/config', (_, res) => res.json(config))

@@ -1,3 +1,4 @@
+import { sepay, createOrder } from './sepay.js'
 import { z } from 'zod'
 import bcrypt from 'bcryptjs'
 import { ledger, rpc, addresses, run, networkRun } from './chain.js'
@@ -33,7 +34,12 @@ export async function bankInfo(db, u) {
     ledger.bank(u.wallet),
     ledger.pending(u.wallet),
   ])
-  return { hasPin: !!row.pinHash, available: String(bank), pending: Number(pending) }
+  return {
+    sepay: !!sepay,
+    hasPin: !!row.pinHash,
+    available: String(bank),
+    pending: Number(pending),
+  }
 }
 export function bankRoutes({ app, auth, admin, fail, db }) {
   app.post('/api/pin', auth, async (req, res) => {
@@ -87,10 +93,16 @@ export function bankRoutes({ app, auth, admin, fail, db }) {
         nonce: z.number().int().nonnegative(),
       })
       .parse(req.body)
+    if (sepay && (cashOut || req.body.mode !== 'sepay'))
+      fail('Chỉ hỗ trợ nạp SePay. Không được rút tiền thật.')
+    if (!sepay && req.body.mode) fail('SePay chưa được bật.')
+    if (sepay && (+amount < 10000 || +amount > 100000))
+      fail('Mỗi lần nạp từ 10.000 đến 100.000 đồng.')
+    const credit = sepay ? BigInt(amount) * 1000n : BigInt(amount)
     await confirm(req)
     if (await ledger.pending(u.wallet)) fail('Hãy chờ duyệt yêu cầu hiện tại.')
-    if (BigInt(amount) > (await (cashOut ? ledger.available(u.wallet) : ledger.bank(u.wallet))))
-      fail('Số dư không đủ.')
+    if (credit > (await (cashOut ? ledger.available(u.wallet) : ledger.bank(u.wallet))))
+      fail(sepay ? 'Vượt hạn mức VNĐ mô phỏng còn lại.' : 'Số dư không đủ.')
     const signer = addresses.includes(u.wallet)
       ? await rpc.getSigner(u.wallet)
       : demo(u).connect(rpc)
@@ -99,7 +111,8 @@ export function bankRoutes({ app, auth, admin, fail, db }) {
       nonce !== (await rpc.getTransactionCount(u.wallet, 'pending'))
     )
       fail('Tải lại trang để cập nhật số dư.')
-    const receipt = await (await ledger.connect(signer).request(amount, cashOut, { nonce })).wait()
+    const receipt = await (await ledger.connect(signer).request(credit, cashOut, { nonce })).wait()
+    if (sepay) await createOrder(db, receipt, u, Number(amount), Number(credit))
     res.json({ hash: receipt.hash })
   })
   app.post('/api/bank/review', auth, admin, async (req, res) => {
@@ -107,6 +120,8 @@ export function bankRoutes({ app, auth, admin, fail, db }) {
       .object({ number: z.number().positive().int(), approved: z.boolean() })
       .parse(req.body)
     await confirm(req)
+    if (sepay || (await db.sepayOrder.findUnique({ where: { number } })))
+      fail('Yêu cầu SePay được đối soát tự động.', 403)
     if ((await ledger.requests(number)).status !== 1n) fail('Yêu cầu không còn chờ duyệt.')
     const receipt = await (await ledger.review(number, approved)).wait()
     res.json({ hash: receipt.hash })

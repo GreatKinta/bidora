@@ -18,12 +18,20 @@ export default function WalletAccess({ manage }) {
           </>
         )}
         <button className="btn dark" onClick={manage || (() => go('account/wallet'))}>
-          {!me.bank.hasPin ? 'Tạo PIN giao dịch' : me.admin ? 'Duyệt nạp / rút' : 'Nạp / rút VNĐ'}
+          {!me.bank.hasPin
+            ? 'Tạo PIN giao dịch'
+            : me.bank.sepay
+              ? me.admin
+                ? 'Đối soát SePay'
+                : 'Nạp qua SePay'
+              : me.admin
+                ? 'Duyệt nạp / rút'
+                : 'Nạp / rút VNĐ'}
         </button>
       </div>
       <small>
         VNĐ mô phỏng · Hệ thống trả phí mạng.{' '}
-        {me.bank.pending > 0 ? 'Đang chờ duyệt yêu cầu #' + me.bank.pending : ''}
+        {me.bank.pending > 0 ? 'Đang xử lý yêu cầu #' + me.bank.pending : ''}
       </small>
     </section>
   )

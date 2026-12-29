@@ -127,3 +127,26 @@ model Mail {
   tries Int @default(0)
   next DateTime @default(now())
 }
+
+model SepayOrder {
+  code String @id
+  number Int @unique
+  owner String
+  network String
+  bank String
+  account String
+  holder String
+  amount Int
+  credit Int
+  expires DateTime
+  state String @default("WAITING")
+  payment String? @unique
+  @@index([state,expires])
+}
+model SepayReceipt {
+  id String @id
+  code String
+  amount String
+  reason String
+  created DateTime @default(now())
+}

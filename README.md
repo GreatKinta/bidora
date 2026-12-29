@@ -1,5 +1,7 @@
 # Bidora · Đấu giá kín bằng VNĐ
 
+**[Bật nạp tiền thật qua SePay và Cloudflare Tunnel](SEPAY.md)** · Chuyển 10.000 đồng thật để nhận 10.000.000 đồng mô phỏng, chỉ dùng trong Bidora. Mặc định chế độ này tắt.
+
 Bidora chạy trong Docker Desktop. Mỗi tài khoản có số dư VNĐ mô phỏng và PIN giao dịch riêng. Người dùng đăng nhập bằng email và mật khẩu. Không cần tiện ích ví, mua coin hay tự trả gas.
 
 [Demo từng bước](DEMO.md) · [Kiểm thử](Kiem-thu.md) · [Tải bản phát lại 8 tình huống blockchain](https://github.com/GreatKinta/bidora/raw/refs/heads/main/docs/Bidora-Blockchain.html)
@@ -15,7 +17,7 @@ docker compose exec app npm run wallets
 
 Mở [Bidora](http://127.0.0.1:3080) và [hộp thư thử nghiệm Mailpit](http://127.0.0.1:8025). Lệnh thứ hai hiển thị mật khẩu khởi tạo tài khoản mẫu. Nếu đã đổi mật khẩu, dùng mật khẩu hiện tại. Chỉ chia sẻ màn hình sau khi đóng cửa sổ chứa mật khẩu.
 
-## Dòng tiền
+## Dòng tiền khi tắt SePay
 
 - Mỗi người dùng có ngân hàng giả lập với 100.000.000 đồng và số dư Bidora ban đầu bằng 0. Sau khi xác minh email và KYC mô phỏng, vào **Quản lý ví** để tạo PIN và yêu cầu nạp tiền. Admin tạo PIN riêng và duyệt yêu cầu tại cùng mục. Mã QR chỉ chứa thông tin đối chiếu nội bộ.
 - Khi nạp hoặc rút, hệ thống giữ số tiền tương ứng ở nguồn. Admin duyệt để chuyển sang đích hoặc từ chối để trả về nguồn. Mỗi tài khoản chỉ có một yêu cầu đang chờ.

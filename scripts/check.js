@@ -1,4 +1,5 @@
 // Disposable service: independent SQLite, network and ports inside compose run.
+import { createHmac, randomBytes } from 'node:crypto'
 import { spawn, execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -17,6 +18,11 @@ execFileSync(
 const dir = mkdtempSync(join(tmpdir(), 'bidora-check-'))
 const env = {
   ...process.env,
+  SEPAY_ENABLED: 'false',
+  SEPAY_SECRET: '',
+  SEPAY_ACCOUNT: '',
+  SEPAY_HOLDER: '',
+  SEPAY_BANK: '',
   DATA_DIR: dir,
   TEST_MAIL_DIR: dir,
   MAIL_MODE: 'demo',
@@ -201,6 +207,91 @@ async function main() {
   }
   await other('pin', { pin, password: credentials.password }, 409)
   const base = { pin, run: config.run }
+  if (process.argv.includes('--sepay')) {
+    api.kill()
+    await new Promise((resolve) => api.once('exit', resolve))
+    Object.assign(env, {
+      SEPAY_ENABLED: 'true',
+      SEPAY_SECRET: randomBytes(32).toString('hex'),
+      SEPAY_ACCOUNT: '0000123456',
+      SEPAY_BANK: 'MBBank',
+      SEPAY_HOLDER: 'TEST ONLY',
+    })
+    await start()
+    const url = 'http://127.0.0.1:3081'
+    assert.equal((await fetch(url + '/api/me')).status, 404)
+    const mode = { ...base, mode: 'sepay', amount: '10000', cashOut: false, nonce: 0 }
+    await other('bank', { ...mode, mode: undefined }, 400)
+    await other('bank', { ...mode, cashOut: true }, 400)
+    await other('bank', { ...mode, amount: '1000000' }, 400)
+    await other('bank', mode)
+    const [o] = (await other('sepay')).orders
+    assert.equal(o.credit, 10000000)
+    assert.equal((await user('sepay')).orders.length, 0)
+    assert.equal((await other('me')).walletInfo.vnd, '0')
+    await admin('bank/review', { ...base, number: o.number, approved: true }, 403)
+    async function hook(id, patch = {}, age = 0, key = env.SEPAY_SECRET) {
+      const stamp = String(Math.floor(Date.now() / 1000) - age)
+      const body = JSON.stringify(
+        {
+          id,
+          gateway: 'MBBank',
+          accountNumber: env.SEPAY_ACCOUNT,
+          content: 'Nap ' + o.code + ' thanh toan',
+          code: null,
+          transferType: 'in',
+          transferAmount: 10000,
+          ...patch,
+        },
+        null,
+        2,
+      )
+      const signature =
+        'sha256=' +
+        createHmac('sha256', key)
+          .update(stamp + '.' + body)
+          .digest('hex')
+      const r = await fetch(url + '/webhooks/sepay', {
+        method: 'POST',
+        body,
+        headers: {
+          'Content-Type': 'application/json',
+          'X-SePay-Timestamp': stamp,
+          'X-SePay-Signature': signature,
+        },
+      })
+      if (r.ok) assert.deepEqual(await r.json(), { success: true })
+      return r.status
+    }
+    assert.equal(await hook(1, {}, 0, 'invalid'), 401)
+    assert.equal(await hook(2, {}, 600), 401)
+    await hook(3, { transferType: 'out' })
+    await hook(4, { accountNumber: '00000000' })
+    await hook(5, { transferAmount: 9999 })
+    await hook(6, { content: 'wrong' })
+    assert.equal((await other('sepay')).orders[0].state, 'WAITING')
+    assert.equal((await admin('sepay')).issues.length, 2)
+    assert.equal(await hook(7), 200)
+    await waitFor(async () => (await other('sepay')).orders[0].state === 'CREDITED')
+    await hook(7)
+    await hook(8)
+    assert.equal((await other('me')).walletInfo.vnd, '10000000')
+    assert.equal((await admin('sepay')).issues.length, 3)
+    await other('bank', { ...mode, nonce: 1 })
+    const [nextOrder] = (await other('sepay')).orders
+    const { DatabaseSync } = await import('node:sqlite')
+    const sql = new DatabaseSync(dir + '/test.db')
+    sql.prepare('UPDATE SepayOrder SET expires = 0 WHERE code = ?').run(nextOrder.code)
+    sql.close()
+    await hook(9, { content: nextOrder.code })
+    await waitFor(async () => (await other('sepay')).orders[0].state === 'EXPIRED')
+    assert.equal((await other('me')).bank.available, '90000000')
+    assert.equal((await other('me')).walletInfo.vnd, '10000000')
+    console.log(
+      'PASS SePay HMAC, amount, bank, ownership, timeout, duplicate prevention and 1000x credit',
+    )
+    return
+  }
   const deposit = { ...base, amount: '50000000', cashOut: false, nonce: 0 }
   await other('bank', { ...deposit, pin: '111111' }, 403)
   await other('bank', { ...deposit, amount: '1.2' }, 400)
