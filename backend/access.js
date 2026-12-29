@@ -2,7 +2,7 @@ import nodemailer from 'nodemailer'
 import { randomInt, createHmac } from 'node:crypto'
 import bcrypt from 'bcryptjs'
 import { z } from 'zod'
-import { chain, legacy, register, send, fund, run } from './chain.js'
+import { register } from './chain.js'
 
 const real = process.env.MAIL_MODE === 'smtp'
 const port = Number(process.env.SMTP_PORT || 587)
@@ -138,23 +138,17 @@ export function access({ db, key, fail, auth, admin, app, session, getMarket }) 
   )
   app.post('/api/identity', auth, async (req, res) => {
     const u = req.user
-    if (
-      u.admin ||
-      !u.emailOk ||
-      !u.wallet ||
-      u.kyc === 'PENDING' ||
-      (u.kyc === 'OK' && !u.recheck && !u.pendingWallet)
-    )
+    if (u.admin || !u.emailOk || !u.wallet || u.kyc === 'PENDING' || (u.kyc === 'OK' && !u.recheck))
       fail('Cần xác minh email, liên kết ví và có yêu cầu KYC hợp lệ.')
     const payload = z
       .object({
-        fullName: z.string().trim().min(3).max(100),
-        dob: z.string().date(),
-        number: z.string().regex(/^\d{12}$/),
-        photos: z.array(photo).length(3),
+        number: z
+          .string()
+          .trim()
+          .regex(/^\d{12}$/),
       })
+      .strict()
       .parse(req.body)
-    if (new Date(payload.dob) >= new Date()) fail('Ngày sinh không hợp lệ.')
     const document = digest('identity', payload.number)
     await db.$transaction(async (t) => {
       if (await t.identity.findFirst({ where: { userId: { not: u.id }, document } }))
@@ -177,7 +171,9 @@ export function access({ db, key, fail, auth, admin, app, session, getMarket }) 
     const userId = Number(req.params.id)
     if (!req.user.admin && userId !== req.user.id) fail('Không có quyền xem hồ sơ.', 403)
     const row = await db.identity.findUnique({ where: { userId } })
-    res.set('Cache-Control', 'no-store').json(row ? JSON.parse(row.payload) : null)
+    res
+      .set('Cache-Control', 'no-store')
+      .json(row ? { number: JSON.parse(row.payload).number } : null)
   })
   app.post('/api/kyc', auth, admin, async (req, res) => {
     const { id, approve, note } = z
@@ -191,69 +187,16 @@ export function access({ db, key, fail, auth, admin, app, session, getMarket }) 
     if (!u || u.admin || u.kyc !== 'PENDING' || (!approve && note.length < 3))
       fail('Hồ sơ đã xử lý hoặc thiếu lý do từ chối.')
     const m = await getMarket(true)
-    const swap = approve && u.pendingWallet
-    let returning = false
-    if (swap) {
-      const outstanding = m.lots.some(
-        (l) =>
-          m.events.some(
-            (e) => +e.id === l.lot && e.type === 'Revealed' && e.wallet.toLowerCase() === u.wallet,
-          ) &&
-          l.winner?.toLowerCase() !== u.wallet &&
-          !m.events.some(
-            (e) => +e.id === l.lot && e.type === 'Refunded' && e.wallet.toLowerCase() === u.wallet,
-          ),
-      )
-      if (outstanding && !u.lost) fail('Hãy nhận các khoản hoàn cọc từ phiên cũ trước khi đổi ví.')
-      const open = m.lots.some(
-        (l) =>
-          (l.state < 2 || (l.stage > 0 && l.stage !== 7)) &&
-          (l.seller.wallet === u.wallet ||
-            m.events.some(
-              (e) =>
-                +e.id === l.lot && e.type === 'Committed' && e.wallet.toLowerCase() === u.wallet,
-            )),
-      )
-      if (
-        open ||
-        (await db.listing.count({ where: { sellerId: id, status: { in: ['PENDING', 'RELIST'] } } }))
-      )
-        fail('Cần hoàn tất các phiên, hồ sơ và đơn cũ trước khi đổi ví.')
-      if (
-        !u.lost &&
-        ((await chain.balance(u.wallet)) > 0n || (legacy && (await legacy.balance(u.wallet)) > 0n))
-      )
-        fail('Hãy rút hết số dư trước khi đổi ví.')
-      if (
-        (await db.user.findFirst({ where: { wallet: swap } })) ||
-        (await db.oldWallet.findFirst({ where: { address: swap, userId: { not: id } } }))
-      )
-        fail('Ví đã được sử dụng.')
-      await send('permissions', u.wallet, false, 0, 0)
-    }
-    const updated = await db.$transaction(async (t) => {
-      if (swap) {
-        const prior = await t.oldWallet.findUnique({ where: { address: swap } })
-        if (prior && prior.userId !== id) fail('Ví thuộc tài khoản khác.')
-        returning = !!prior
-        if (prior) await t.oldWallet.delete({ where: { address: swap } })
-        await t.oldWallet.create({ data: { address: u.wallet, userId: id } })
-        await t.walletChange.create({ data: { userId: id, previous: u.wallet, next: swap } })
-      }
-      return t.user.update({
-        where: { id, kyc: 'PENDING', wallet: u.wallet, pendingWallet: u.pendingWallet },
-        data: {
-          kyc: approve ? 'OK' : 'REJECTED',
-          kycNote: note,
-          ...(approve ? { recheck: false, restoredAt: m.clock } : {}),
-          ...(swap ? { wallet: swap } : {}),
-          pendingWallet: null,
-          lost: false,
-          nonce: null,
-        },
-      })
+    const updated = await db.user.update({
+      where: { id, kyc: 'PENDING' },
+      data: {
+        kyc: approve ? 'OK' : 'REJECTED',
+        kycNote: note,
+        ...(approve ? { recheck: false, restoredAt: m.clock } : {}),
+        nonce: null,
+        expires: null,
+      },
     })
-    if (swap && !returning) await fund(swap)
     await register(updated)
     await mail(
       u.email,

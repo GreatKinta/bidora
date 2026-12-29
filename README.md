@@ -40,7 +40,7 @@ Phiên cũ mang nhãn **V1** và giữ nguyên hợp đồng, lịch sử, số 
 
 | Bước | Điều kiện và kết quả |
 |---|---|
-| Đăng ký và xác minh | OTP 6 số trong 5 phút, tối đa 5 lần nhập, gửi lại sau 60 giây. Một CCCD giả lập gắn với một người dùng và một ví hiện hành. Đổi ví cần ký bằng ví mới, xử lý xong nghĩa vụ và duyệt lại KYC. Nếu mất ví, tiền cũ vẫn thuộc địa chỉ cũ. |
+| Đăng ký và xác minh | OTP 6 số trong 5 phút, tối đa 5 lần nhập, gửi lại sau 60 giây. Một CCCD giả lập gắn với một người dùng và một ví hiện hành. Admin duyệt KYC ban đầu bằng số CCCD mô phỏng 12 chữ số. Không cần ảnh. Sau khi hoàn tất nghĩa vụ đang mở, đổi ví ngay trong **Quản lý ví** bằng chữ ký MetaMask hoặc xác nhận Hardhat. KYC không đổi. ETH và quyền rút tiền cũ vẫn thuộc địa chỉ cũ. |
 | Đặt cọc và mở giá | Trình duyệt mã hóa bằng AES-256-GCM với khóa dẫn xuất từ mật khẩu riêng bằng PBKDF2-SHA256, 600.000 vòng. Máy chủ lưu bản mã và ký xác nhận. Trình duyệt kiểm tra khôi phục trước khi cho cam kết. JSON tải về chứa bí mật dạng rõ, phải giữ riêng. Nếu mất cả tệp và mật khẩu, không thể mở giá bằng bản sao. |
 | Hủy và tạm dừng | Admin hủy trước khi thanh toán. Mỗi cọc được ghi có một lần. Khi tiếp tục, hạn còn lại dịch theo thời gian dừng. Quá 48 giờ thì hủy và hoàn cọc. |
 | Thanh toán và giao hàng | Người mua nhập địa chỉ rồi trả giá trúng trừ cọc. Hợp đồng giữ toàn bộ tiền. Người bán có 72 giờ gửi mã vận đơn và địa chỉ trả hàng. Không gửi thì hoàn đủ, đã khai mã nhưng chưa bàn giao thì chờ Admin kiểm tra. |

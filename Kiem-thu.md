@@ -29,8 +29,8 @@ Bản bàn giao đã được chạy thử trên Docker Desktop với Linux cont
 
 - Hợp đồng kiểm tra quyền ký xác nhận sao lưu, thanh toán, giới hạn mua mới, hủy sau chốt, hoàn cọc đúng một lần, tạm dừng và tiếp tục, giải ngân đúng hạn, khiếu nại sát hạn, hoàn một phần và bảo toàn tổng tiền.
 - Các nhánh trả hàng gồm hoàn sau nhận, từ chối nhận, mất hàng, không gửi trong 72 giờ, nhận chứng từ gửi trễ, giới hạn một lần gia hạn và thu hồi trước khi giao. Kiểm tra hàng giả trước và sau quyết toán.
-- Kiểm thử JavaScript kiểm tra mã hóa, giải mã, sai mật khẩu, sai phiên, thay đổi bản mã, mã lỗi từ ví và nonce. Kiểm thử tích hợp dùng thư ghi vào thư mục tạm của container, kiểm tra OTP dùng một lần, đổi và đặt lại mật khẩu, KYC, trùng CCCD, đổi ví khi mất quyền truy cập, hạn chế tái phạm, thư nhắc, quyền xem địa chỉ, đánh giá, giao hàng, tranh chấp, tổng phí và khôi phục sau khởi động lại.
-- Thử riêng trên bản sao hai volume V1. Kiểm tra đủ 9 phiên cũ cùng 9 phiên V2. Chromium dùng ví EIP-1193 mô phỏng nối với Hardhat, đăng ký, đọc thư từ Mailpit, tải ảnh KYC, ký ví, sao lưu và khôi phục giá, mở giá, thanh toán ký quỹ và mở danh sách đơn trên màn hình 390 px. Đã thử nhập vận đơn, xác nhận giao, nhận hàng và đánh giá, đối chiếu số dư người bán 2.94 ETH khi giá trúng 3 ETH.
+- Kiểm thử JavaScript kiểm tra mã hóa, giải mã, sai mật khẩu, sai phiên, thay đổi bản mã, mã lỗi từ ví và nonce. Kiểm thử tích hợp dùng thư ghi vào thư mục tạm của container, kiểm tra OTP dùng một lần, đổi và đặt lại mật khẩu, KYC, trùng CCCD, đổi ví và giữ quyền rút của địa chỉ cũ, hạn chế tái phạm, thư nhắc, quyền xem địa chỉ, đánh giá, giao hàng, tranh chấp, tổng phí và khôi phục sau khởi động lại.
+- Thử riêng trên bản sao hai volume V1. Kiểm tra đủ 9 phiên cũ cùng 9 phiên V2. Chromium dùng ví EIP-1193 mô phỏng nối với Hardhat, đăng ký, đọc thư từ Mailpit, nộp KYC (phiên bản cũ), ký ví, sao lưu và khôi phục giá, mở giá, thanh toán ký quỹ và mở danh sách đơn trên màn hình 390 px. Đã thử nhập vận đơn, xác nhận giao, nhận hàng và đánh giá, đối chiếu số dư người bán 2.94 ETH khi giá trúng 3 ETH.
 
 Bài thử trình duyệt tách khỏi Test.cmd. Để kiểm tra thủ công, làm theo [DEMO.md](DEMO.md). Tiện ích MetaMask thật, SMTP bên ngoài, kiểm tra tải và kiểm toán hợp đồng độc lập chưa nằm trong bộ thử này.
 
@@ -45,6 +45,7 @@ Bài thử trình duyệt tách khỏi Test.cmd. Để kiểm tra thủ công, l
 
 ## Quản lý ví
 
-- Kiểm tra chữ ký từ ví MetaMask mô phỏng, yêu cầu đổi sang Hardhat rồi liên kết lại từng ví. Địa chỉ chỉ đổi sau khi Admin duyệt KYC.
-- Kiểm tra từ chối ví cũ của tài khoản khác, hủy yêu cầu trước KYC, chặn hủy sau khi gửi, hiển thị số dư riêng và lịch sử đổi ví.
+- Kiểm tra biểu mẫu KYC chỉ có số CCCD mô phỏng. Từ chối số sai định dạng, số trùng và dữ liệu chứa ảnh. Kiểm tra Admin xem và duyệt hồ sơ lần đầu.
+- Đổi Hardhat → MetaMask → Hardhat → MetaMask bằng trình duyệt với ví mô phỏng. Kiểm tra địa chỉ, cách ký, lịch sử và trạng thái KYC sau mỗi lần đổi.
+- Kiểm tra từ chối ví cũ của tài khoản khác, chặn đổi khi có cọc trong phiên đang mở, chặn phát lại chữ ký, hiển thị số dư riêng và lịch sử đổi ví.
 - Kiểm tra giao diện 390 px và máy tính, cảnh báo sai địa chỉ và ẩn nút rút khi hợp đồng không có tiền ghi có. Việc chuyển chế độ ký giữ nguyên địa chỉ tài khoản.

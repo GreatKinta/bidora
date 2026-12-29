@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { api, useApp, short, date } from './core'
+import { api, useApp, date } from './core'
 import { ShieldCheck, LockKeyhole, FileCheck2 } from 'lucide-react'
 export function fileData(file) {
   if (!file?.size) return ''
@@ -179,20 +179,8 @@ function Review({ person: p }) {
       </div>
       {doc && (
         <>
-          <p>
-            {doc.fullName} · {doc.dob} · CCCD {doc.number}
-          </p>
-          <div className="proofs">
-            {doc.photos.map((src, i) => (
-              <img key={i} src={src} alt={['Mặt trước', 'Mặt sau', 'Chân dung'][i]} />
-            ))}
-          </div>
+          <p>CCCD mô phỏng · {doc.number}</p>
           <p>Ví hiện tại · {p.wallet}</p>
-          {p.pendingWallet && (
-            <div className="notice">
-              Yêu cầu đổi sang {p.pendingWallet} {p.lost ? ' · Báo mất ví cũ' : ''}
-            </div>
-          )}
           <input
             value={note}
             onChange={(e) => reason(e.target.value)}
@@ -253,53 +241,32 @@ export function Security({ passwordOnly = false, manage }) {
             </button>
           ) : me.kyc === 'PENDING' ? (
             <p>Admin đang kiểm tra hồ sơ. Bạn có thể tiếp tục xem các phiên đấu giá.</p>
-          ) : me.kyc !== 'OK' || me.pendingWallet || me.recheck ? (
+          ) : me.kyc !== 'OK' || me.recheck ? (
             <form
               className="stack"
               onSubmit={(e) => {
                 e.preventDefault()
                 const f = new FormData(e.currentTarget)
                 act(async () => {
-                  const photos = await Promise.all(f.getAll('photo').map(fileData))
-                  await api('identity', {
-                    fullName: f.get('name'),
-                    number: f.get('number'),
-                    dob: f.get('dob'),
-                    photos,
-                  })
+                  await api('identity', { number: f.get('number') })
                 }, 'Đã gửi hồ sơ xác minh')
               }}
             >
-              {me.pendingWallet && (
-                <strong>Xác minh lại để đổi sang {short(me.pendingWallet)}</strong>
-              )}
               {me.kycNote && <p>{me.kycNote}</p>}
-              <p className="notice">
-                KYC mô phỏng · Chỉ dùng giấy tờ và ảnh giả lập. Không tải dữ liệu thật.
-              </p>
+              <p className="notice">Chỉ dùng số CCCD mô phỏng. Mỗi số dùng cho một tài khoản.</p>
               <label>
-                Họ tên
-                <input name="name" defaultValue={me.name} minLength={3} required />
+                Số CCCD mô phỏng
+                <input
+                  name="number"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  pattern="[0-9]{12}"
+                  minLength={12}
+                  maxLength={12}
+                  placeholder="12 chữ số"
+                  required
+                />
               </label>
-              <label>
-                Ngày sinh
-                <input type="date" name="dob" required />
-              </label>
-              <label>
-                Số CCCD giả lập
-                <input name="number" pattern="[0-9]{12}" placeholder="12 chữ số" required />
-              </label>
-              {['Mặt trước', 'Mặt sau', 'Chân dung'].map((k) => (
-                <label key={k}>
-                  {k}
-                  <input
-                    type="file"
-                    name="photo"
-                    accept="image/jpeg,image/png,image/webp"
-                    required
-                  />
-                </label>
-              ))}
               <button className="btn primary" disabled={busy}>
                 <FileCheck2 size={18} /> Gửi Admin xét duyệt
               </button>

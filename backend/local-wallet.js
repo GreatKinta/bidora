@@ -10,8 +10,6 @@ import {
   networkRun,
   rpc,
   creation,
-  fund,
-  register,
 } from './chain.js'
 
 import { demo } from './demo-key.js'
@@ -32,7 +30,7 @@ const request = z
     nonce: z.number().int().nonnegative(),
   })
   .strict()
-export function localWallet({ app, auth, fail, db }) {
+export function localWallet({ app, auth, fail, db, switchWallet }) {
   async function guard() {
     if ((await networkRun()) !== run || Number(await rpc.send('eth_chainId', [])) !== 31337)
       fail('Mạng Hardhat đã thay đổi. Tải lại trang.')
@@ -40,30 +38,20 @@ export function localWallet({ app, auth, fail, db }) {
   app.post('/api/local/link', auth, async (req, res) => {
     await guard()
     const u = req.user
-    if (!u.emailOk || u.admin || u.pendingWallet)
-      fail('Xác minh email hoặc hoàn tất yêu cầu đang chờ trước.', 403)
-    const wallet = demo(u).address.toLowerCase()
+    if (!u.emailOk || u.admin) fail('Cần xác minh email và dùng tài khoản người dùng.', 403)
+    const personal = demo(u).address.toLowerCase()
+    const wallet = req.body.address ? getAddress(req.body.address).toLowerCase() : personal
     const swap = !!u.wallet
-    if (swap && (!req.body.swap || u.kyc !== 'OK' || localAddress(u)))
-      fail('Đã có ví. Cần gửi yêu cầu đổi ví hợp lệ.')
+    if (swap && (req.body.swap !== true || wallet === u.wallet))
+      fail('Địa chỉ này đang được sử dụng.')
     if (
-      (await db.oldWallet.findFirst({
-        where: { address: wallet, ...(swap ? { userId: { not: u.id } } : {}) },
-      })) ||
-      (await db.user.findFirst({ where: { wallet } }))
+      wallet !== personal &&
+      (!swap ||
+        !localAddress({ ...u, wallet }) ||
+        !(await db.oldWallet.findFirst({ where: { address: wallet, userId: u.id } })))
     )
-      fail('Địa chỉ thử nghiệm đã được dùng.')
-    if (!swap) await fund(wallet)
-    const changed = await db.user.updateMany({
-      where: { id: u.id, wallet: u.wallet, pendingWallet: null, kyc: u.kyc },
-      data: {
-        nonce: null,
-        expires: null,
-        ...(swap ? { pendingWallet: wallet, lost: req.body.lost === true } : { wallet }),
-      },
-    })
-    if (!changed.count) fail('Hồ sơ đã thay đổi, hãy tải lại.')
-    if (!swap) await register({ ...u, wallet })
+      fail('Ví tích hợp này không thuộc tài khoản.', 403)
+    await switchWallet(u, wallet)
     res.json({ wallet, swap })
   })
   app.get('/api/local/offer/:lot', auth, async (req, res) => {

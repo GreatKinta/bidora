@@ -253,9 +253,15 @@ export function worker({ db, getMarket }) {
       }
     }
   }
+  // Serialize wallet switches with any worker run refreshing on-chain permissions.
   function sync(force = true) {
-    const task = running.then(() => tick(force))
-    running = task.catch((e) => console.error('Worker:', e.shortMessage || e.code || e.name))
+    return sync.exclusive(() => tick(force))
+  }
+  sync.exclusive = (fn) => {
+    const task = running.then(fn)
+    running = task.catch((e) => {
+      if (!e.status) console.error('Worker:', e.shortMessage || e.code || e.name)
+    })
     return task
   }
   if (!process.env.TEST_MAIL_DIR) {

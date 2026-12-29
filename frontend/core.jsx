@@ -174,7 +174,7 @@ export async function wallet(expected, mm = window.ethereum) {
     throw Error('Đổi sang ví ' + short(expected) + ' trên MetaMask.')
   return signer
 }
-export async function linkWallet(expected, swap = false, lost = false) {
+export async function linkWallet(expected, swap = false) {
   const mm = window.ethereum
   const signer = await wallet(expected, mm)
   const address = signer.address
@@ -208,7 +208,7 @@ export async function linkWallet(expected, swap = false, lost = false) {
     throw Error(
       'Chữ ký không khớp ví ' + short(address) + '. Hãy kiểm tra đúng tài khoản MetaMask.',
     )
-  await api('link', { wallet: address, signature, lost })
+  await api('link', { wallet: address, signature })
 }
 export async function transact(config, expected, method, ...args) {
   if (config.local) {

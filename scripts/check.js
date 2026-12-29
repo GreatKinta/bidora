@@ -126,23 +126,12 @@ async function main() {
     const { email, id } = await who('me')
     const code = otp(email)
     await who('email', { code })
-    if (doc === '000000000009')
-      await who(
-        'identity',
-        {
-          fullName: 'Demo Test',
-          number: '000000000008',
-          dob: '2001-01-01',
-          photos: [image, image, image],
-        },
-        400,
-      )
-    await who('identity', {
-      fullName: 'Demo Test',
-      number: doc,
-      dob: '2001-01-01',
-      photos: [image, image, image],
-    })
+    if (doc === '000000000009') await who('identity', { number: '000000000008' }, 400)
+    await who('identity', { number: '123' }, 400)
+    await who('identity', { number: doc, photos: [image] }, 400)
+    await who('identity', { number: doc })
+    assert.deepEqual(await admin('identity/' + id), { number: doc })
+    assert.equal((await who('me')).kyc, 'PENDING')
     await admin('kyc', { id, approve: true })
     assert((await who('me')).ready)
   }
@@ -248,7 +237,7 @@ async function main() {
     const out = await actor('local/send', body, expected)
     if (expected === 200) {
       const receipt = await rpc.getTransactionReceipt(out.hash)
-      assert.equal(receipt.from.toLowerCase(), from)
+      assert.equal(receipt.from.toLowerCase(), body.from.toLowerCase())
       assert.equal(receipt.status, 1)
     }
     return out
@@ -355,6 +344,15 @@ async function main() {
   )
   const stalePreview = await admin('advance', { lot, preview: true })
   await bid(lot)
+  const during = { wallet: signer(11).address, swap: true }
+  const activeChallenge = await other('challenge', during)
+  await other(
+    'link',
+    { ...during, signature: await signer(11).signMessage(activeChallenge.nonce) },
+    400,
+  )
+  assert.equal((await other('me')).wallet, signer(9).address.toLowerCase())
+  assert.equal(await c.verified(signer(9).address), true)
   await admin('advance', { lot, token: stalePreview.token }, 409)
   await user('advance', { lot }, 403)
   await admin('advance', { lot }, 409)
@@ -481,32 +479,22 @@ async function main() {
   )
   const change = { wallet: signer(11).address, swap: true }
   const req = await other('challenge', change)
-  await other('link', { ...change, lost: true, signature: await signer(11).signMessage(req.nonce) })
-  await other('identity', {
-    fullName: 'Demo Test',
-    number: '000000000009',
-    dob: '2001-01-01',
-    photos: [image, image, image],
-  })
-  await admin('kyc', { id: (await other('me')).id, approve: true })
+  const signed = { ...change, signature: await signer(11).signMessage(req.nonce) }
+  await other('link', signed)
+  await other('link', signed, 400)
   assert.equal((await other('me')).wallet, change.wallet.toLowerCase())
+  assert.equal((await other('me')).ready, true)
+  assert.equal((await other('me')).kyc, 'OK')
   assert((await other('inbox')).some((item) => item.lot === final))
   assert.equal((await other(order)).rating.stars, 4)
   assert.equal((await other('me')).balance, '0')
   assert.equal(await c.balance(signer(9).address), ethers.parseEther('0.9'))
   assert.equal(await c.verified(signer(9).address), false)
-  console.log('PASS lost wallet exception, no balance transfer')
+  console.log('PASS instant switch without KYC, old balance retained, replay rejected')
   const swap = await stranger('local/link', { swap: true })
   assert(swap.swap)
-  assert.equal((await stranger('me')).wallet, fresh.address.toLowerCase())
-  await stranger('identity', {
-    fullName: 'Demo Test',
-    number: '000000000010',
-    dob: '2001-01-01',
-    photos: [image, image, image],
-  })
-  await admin('kyc', { id: guest, approve: true })
   assert.equal((await stranger('me')).wallet, swap.wallet)
+  assert.equal((await stranger('me')).kyc, 'OK')
   assert((await stranger('me')).demoWallet)
   assert.equal(await rpc.getBalance(swap.wallet), ethers.parseEther('10'))
   const current = await stranger('me')
@@ -516,6 +504,20 @@ async function main() {
   assert.equal(current.oldWallets[0].wei, String(await rpc.getBalance(fresh.address)))
   assert.equal(current.oldWallets[0].balance, '0')
   assert.equal((await other('me')).oldWallets[0].balance, String(ethers.parseEther('0.9')))
+  const former = signer(9).address.toLowerCase()
+  const previousEth = await rpc.getBalance(former)
+  const withdrawal = await sendLocal(other, 'withdraw', [], 0n, {
+    from: former,
+    nonce: await rpc.getTransactionCount(former),
+  })
+  const withdrawalFee = (await rpc.getTransactionReceipt(withdrawal.hash)).fee
+  assert.equal(await rpc.getBalance(former), previousEth + ethers.parseEther('0.9') - withdrawalFee)
+  assert.equal((await other('me')).oldWallets[0].balance, '0')
+  await stranger('local/link', { swap: true, address: former }, 403)
+  await other('local/link', { swap: true, address: former })
+  assert.equal((await other('me')).wallet, former)
+  assert.equal(await c.verified(change.wallet), false)
+  console.log('PASS former wallet withdrawal, exact address restoration and ownership checks')
   await user('wallet?address=' + fresh.address, undefined, 403)
   const returnTo = { wallet: fresh.address, swap: true }
   const forbidden = await other('challenge', returnTo)
@@ -525,21 +527,6 @@ async function main() {
     await stranger('link', { ...returnTo, signature: await fresh.signMessage(nonce) })
   }
   await reuse()
-  await stranger('challenge', returnTo, 400)
-  await stranger('wallet/cancel', { address: swap.wallet }, 400)
-  await stranger('wallet/cancel', { address: fresh.address.toLowerCase() })
-  assert.equal((await stranger('me')).pendingWallet, null)
-  await reuse()
-  const identity = {
-    fullName: 'Demo Test',
-    number: '000000000010',
-    dob: '2001-01-01',
-    photos: [image, image, image],
-  }
-  await stranger('identity', identity)
-  await stranger('wallet/cancel', { address: fresh.address.toLowerCase() }, 400)
-  assert.equal((await stranger('me')).wallet, swap.wallet)
-  await admin('kyc', { id: guest, approve: true })
   const restored = await stranger('me')
   assert.equal(restored.wallet, fresh.address.toLowerCase())
   assert.equal(restored.oldWallets.length, 1)
@@ -548,12 +535,12 @@ async function main() {
   assert.equal(await c.verified(swap.wallet), false)
   assert.equal(await c.verified(fresh.address), true)
   await stranger('local/link', { swap: true })
-  await stranger('identity', identity)
-  await admin('kyc', { id: guest, approve: true })
+  assert.equal((await stranger('me')).ready, true)
+  assert.equal((await admin('me')).people.filter((p) => p.kyc === 'PENDING').length, 0)
   assert.equal((await stranger('me')).wallet, swap.wallet)
   assert.equal((await stranger('me')).walletChanges.length, 3)
   console.log(
-    'PASS wallet history, balance isolation, cancellation, MetaMask and Hardhat reactivation',
+    'PASS wallet history, balance isolation, direct switches, MetaMask and Hardhat reactivation',
   )
   await sendLocal(user, 'withdraw', [])
   assert.equal((await user('me')).balance, '0')
@@ -572,7 +559,7 @@ async function main() {
     config.treasury,
   )
   assert.equal(await c.balance(config.treasury), 0n)
-  console.log('PASS external wallet rotation after KYC, seller and treasury withdrawal')
+  console.log('PASS wallet rotation without renewed KYC, seller and treasury withdrawal')
   await restart()
 }
 try {

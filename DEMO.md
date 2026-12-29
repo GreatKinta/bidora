@@ -10,8 +10,8 @@ Sau khi đăng nhập, dùng bộ chọn phía trên trang. Bidora ghi nhớ l�
 - **Người mới** xác minh OTP, chọn **Hardhat tích hợp → Tạo ví Hardhat**, xác nhận để được cấp 10 ETH thử nghiệm, rồi nộp KYC giả lập. Với địa chỉ do ứng dụng cấp, có thể chuyển sang MetaMask và nhập chính ví thử đó. Đọc số sau chữ **Ví demo #** rồi thay số 5 trong lệnh `docker compose exec -T app npm run wallets -- 5`. Chỉ chạy trong thư mục dự án, tắt chia sẻ màn hình và đối chiếu địa chỉ trước khi nhập khóa thử. Không gửi khóa vào chat.
 - **Ví riêng do MetaMask tạo** cần MetaMask để ký. Hai nút ở đầu trang chỉ chọn cách ký, địa chỉ đã được duyệt vẫn giữ nguyên. Nếu tiện ích đang chọn ví cũ, bấm **Dùng Hardhat tích hợp** để tiếp tục với địa chỉ tích hợp hiện tại, hoặc **Liên kết lại ví cũ** để mở trang quản lý.
 - Vào [Đấu giá của tôi → Quản lý ví](http://127.0.0.1:3080/#account/wallet). Mỗi thẻ ghi loại ví, số dư trên Hardhat và tiền có thể rút. Nút rút chỉ xuất hiện khi hợp đồng có tiền ghi có. Nút ghi rõ cách ký và tiền luôn trả về địa chỉ của thẻ đó.
-- Để dùng lại địa chỉ cũ, chọn **Dùng lại ví này** trên thẻ tương ứng. Với MetaMask, chọn đúng địa chỉ trong tiện ích rồi bấm **Ký bằng MetaMask**. Với ví tích hợp, xác nhận yêu cầu. Muốn dùng địa chỉ khác, chọn **Liên kết địa chỉ MetaMask khác** hoặc **Yêu cầu ví Hardhat mới** nếu chưa có ví tích hợp.
-- Tiền không chuyển theo. Hoàn tất nghĩa vụ và rút số tiền hợp đồng còn giữ trước khi đổi. Nếu mất quyền truy cập, đánh dấu đúng tình trạng để Admin kiểm tra. Có thể hủy trước khi nộp lại KYC. Bấm **Xác minh lại danh tính**, dùng cùng CCCD mô phỏng, sau đó Admin vào **Duyệt KYC**. Sau khi duyệt, mở lại **Quản lý ví** để kiểm tra địa chỉ và lịch sử. Chỉ các lần đổi mới có thời gian duyệt.
+- Để dùng lại địa chỉ cũ, chọn **Dùng lại ví này** trên thẻ tương ứng. Với MetaMask, chọn đúng địa chỉ trong tiện ích rồi bấm **Ký bằng MetaMask**. Với ví tích hợp, xác nhận yêu cầu. Muốn dùng địa chỉ khác, chọn **Liên kết địa chỉ MetaMask khác** hoặc **Chuyển sang ví Hardhat** nếu chưa có ví tích hợp.
+- Xác nhận đổi địa chỉ có hiệu lực ngay, tự chọn cách ký tương ứng và giữ nguyên KYC, điểm uy tín cùng các hạn chế hiện có. Không cần Admin duyệt đổi ví. Hoàn tất phiên, đơn và hồ sơ đăng bán đang xử lý trước khi đổi. ETH vẫn thuộc địa chỉ cũ. Dùng thẻ ví cũ để rút khoản đã ghi có, hoặc liên kết lại địa chỉ trước để nhận cọc chưa yêu cầu.
 - Hai chế độ dùng chung Hardhat 31337. Chuyển cách ký trên cùng địa chỉ giữ nguyên cam kết và bản sao lưu. Mỗi giao dịch tích hợp cần xác nhận trên trang. Đối chiếu số dư và lịch sử ở mục Minh bạch.
 
 Chỉ dùng trong Docker cục bộ. Ví tích hợp dùng khóa thử công khai, máy chủ ký giao dịch theo phiên đăng nhập. Không dùng tiền thật, địa chỉ ví thật hoặc công khai cổng dịch vụ.
@@ -32,7 +32,7 @@ Chỉ dùng trong Docker cục bộ. Ví tích hợp dùng khóa thử công kha
 | 02:10 | Trả hàng và hoàn đủ |
 | 02:25 | Vi phạm, rút tiền, tự động giải ngân và đối chiếu |
 
-**Chỉ dùng thông tin mô phỏng.** Có thể nhập số 000000000124 nếu chưa dùng, ngày sinh 01/01/2000 và chọn cùng ảnh [sản phẩm mẫu](frontend/public/lots/1.jpg) cho ba ô. Không tải CCCD hoặc ảnh chân dung thật. Hệ thống lưu hồ sơ trong cơ sở dữ liệu cục bộ để Admin duyệt thủ công.
+**Chỉ dùng số CCCD mô phỏng** gồm 12 chữ số, ví dụ `000000000124` nếu chưa có người dùng. Không nhập số thật. Video cũ có bước chụp ảnh đã được bỏ khỏi ứng dụng.
 
 ## 1. Kiểm tra hệ thống
 
@@ -82,7 +82,7 @@ Với từng tài khoản mới:
 1. [Chuyển đúng ví trong MetaMask](https://support.metamask.com/configure/accounts/switching-accounts-in-metamask/). Trên web bấm **Đăng ký**, nhập họ tên, email và mật khẩu từ 8 ký tự. Mở Mailpit, chọn thư gửi tới đúng email và nhập OTP 6 số trong 5 phút. Nếu đóng hộp thoại, vào **Đấu giá của tôi → Xác minh & bảo mật**.
 2. Bấm **Đấu giá của tôi → Liên kết MetaMask**. Nếu MetaMask hỏi cấp quyền, chọn đúng tài khoản và kết nối với 127.0.0.1:3080. Kiểm tra tên miền, địa chỉ và mã mạng trong yêu cầu ký rồi bấm **Sign / Ký**. Đây là chữ ký xác minh ví, chưa đặt cọc.
 3. Đợi web hiện địa chỉ rút gọn. Đối chiếu đầu và cuối địa chỉ với ví đang chọn. Ví mới có số dư bằng 0 được cấp 10 ETH mô phỏng khi liên kết lần đầu. Ví Hardhat đã có sẵn ETH không cần cấp thêm.
-4. Trong **Xác minh & bảo mật**, điền họ tên, ngày sinh và số CCCD mô phỏng 12 chữ số khác nhau cho từng người. Chọn 3 ảnh thử nghiệm, có thể dùng ảnh trong `frontend/public/lots` dưới 1,3 MB. Bấm **Gửi Admin xét duyệt**. Chỉ dùng dữ liệu giả.
+4. Trong **Xác minh & bảo mật**, nhập số CCCD mô phỏng 12 chữ số riêng cho từng tài khoản, sau đó bấm **Gửi Admin xét duyệt**. Không cần họ tên, ngày sinh hay ảnh trong bước này.
 5. Dùng biểu tượng đăng xuất ở góc phải, đổi ví, rồi đăng ký vai tiếp theo. Khi quay lại vai đã tạo, dùng **Đăng nhập**, không đăng ký lại.
 
 6. Đăng nhập Admin, mở **Quản trị → Duyệt KYC**. Kiểm tra và duyệt từng hồ sơ. Người dùng cần hoàn tất bước này trước khi đăng bán hoặc tham gia phiên V2.
@@ -120,7 +120,7 @@ Mỗi nhánh dưới đây dùng một phiên độc lập. Có thể mở song 
 - **Hoàn toàn bộ sau giao hàng**. Admin nhập đủ giá trúng. Người mua có 72 giờ nhập vận đơn trả. Admin xác nhận bàn giao, sau đó xác nhận đã nhận hàng trả hoặc xác minh người bán từ chối nhận bằng ảnh. Hợp đồng hoàn đủ, phí bằng 0. Khi hàng sai, lỗi hoặc sai mô tả, người bán chịu phí trả hàng bên ngoài hợp đồng.
 - **Trả muộn**. Tua đến hạn trả. Admin xem chứng từ, có thể xác nhận biên nhận đúng hạn, gia hạn 48 giờ một lần hoặc bác hoàn tiền nếu không trả. Sau gia hạn vẫn cần quyết định cuối cùng.
 - **Hàng giả**. Trước thanh toán, Admin xác minh để hủy phiên. Sau thanh toán, chọn **Mở tranh chấp** rồi xác minh và xử lý hoàn đủ. Nếu hàng đang vận chuyển, đính kèm ảnh chứng minh thu hồi trước khi hoàn. Kiểm tra các phiên bị dừng của cùng người bán. Duyệt lại trong 48 giờ hoặc để tự hủy. Đơn đã quyết toán chỉ tiếp nhận tố cáo, xử phạt và ghi nhận bồi thường.
-- **Khôi phục tài khoản**. Thử **Quên mật khẩu** ở hộp đăng nhập. Thử **Đổi mật khẩu** trong **Xác minh & bảo mật** với mật khẩu hiện tại và OTP mới. Đổi ví cần ký bằng ví mới, xác minh lại cùng CCCD và chờ Admin duyệt.
+- **Khôi phục tài khoản**. Thử **Quên mật khẩu** ở hộp đăng nhập. Thử **Đổi mật khẩu** trong **Xác minh & bảo mật** với mật khẩu hiện tại và OTP mới. Đổi ví trong **Quản lý ví** bằng cách ký MetaMask hoặc xác nhận trên Hardhat.
 
 ## 8. Xử lý nhanh khi trình diễn
 

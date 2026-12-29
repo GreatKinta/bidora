@@ -1,6 +1,7 @@
 import { timePreview } from '../shared/orders.js'
 import { renewSamples } from './chain.js'
 import { demo } from './demo-key.js'
+import { walletSwitch } from './wallet-switch.js'
 import { localAddress, localWallet } from './local-wallet.js'
 import { access } from './access.js'
 import { operations } from './operations.js'
@@ -21,7 +22,6 @@ import {
   run,
   rpc,
   register,
-  fund,
   legacy,
   offset,
   bootstrap,
@@ -84,8 +84,6 @@ const userFields = {
   kyc: true,
   kycNote: true,
   session: true,
-  pendingWallet: true,
-  lost: true,
   reputation: true,
   buyUntil: true,
   sellUntil: true,
@@ -148,9 +146,10 @@ function session(res, u) {
   res.cookie('bidora', token, opts)
 }
 const ctx = { db, app, key, fail, auth, admin, session, getMarket }
-localWallet(ctx)
-const issue = access(ctx)
 const sync = worker(ctx)
+const switchWallet = walletSwitch(ctx, sync)
+localWallet({ ...ctx, switchWallet })
+const issue = access(ctx)
 operations({ ...ctx, sync })
 app.get('/api/config', (_, res) => res.json(config))
 app.get('/api/market', async (req, res) => {
@@ -276,25 +275,14 @@ app.get(
     })
   },
 )
-app.post('/api/wallet/cancel', auth, async (req, res) => {
-  const { id, pendingWallet } = req.user
-  if (!pendingWallet || pendingWallet !== req.body.address) fail('Yêu cầu không còn hiệu lực.')
-  const { count } = await db.user.updateMany({
-    where: { id, pendingWallet, kyc: 'OK' },
-    data: { pendingWallet: null, lost: false, nonce: null, expires: null },
-  })
-  if (!count) fail('Hồ sơ đã gửi Admin hoặc đã được xử lý.')
-  res.json({ ok: true })
-})
 app.post('/api/challenge', auth, async (req, res) => {
   const wallet = getAddress(req.body.wallet)
-  if (req.user.pendingWallet) fail('Bạn đang có yêu cầu đổi ví. Hãy hoàn tất xác minh trước.')
-  const swap = req.body.swap && req.user.wallet && req.user.emailOk && req.user.kyc === 'OK'
+  const swap = req.body.swap && req.user.wallet && req.user.emailOk
   if (req.user.admin || (req.user.wallet && getAddress(req.user.wallet) !== wallet && !swap))
     fail('Tài khoản đã có ví khác.')
   const nonce = [
     'Bidora • ' + req.headers.host,
-    (swap ? 'Đề nghị đổi ví #' : 'Liên kết ví với tài khoản #') + req.user.id,
+    (swap ? 'Đổi ví ngay cho tài khoản #' : 'Liên kết ví với tài khoản #') + req.user.id,
     wallet,
     'Hardhat 31337',
     randomUUID(),
@@ -308,40 +296,26 @@ app.post('/api/challenge', auth, async (req, res) => {
 app.post('/api/link', auth, async (req, res) => {
   const u = await db.user.findUnique({ where: { id: req.user.id } })
   const wallet = getAddress(req.body.wallet).toLowerCase()
-  const swap = u.nonce?.includes('Đề nghị đổi ví #') && !!u.wallet && u.wallet !== wallet
+  const swap = u.nonce?.includes('Đổi ví ngay cho tài khoản #') && !!u.wallet && u.wallet !== wallet
   const former = await db.oldWallet.findUnique({ where: { address: wallet } })
   if (
     u.admin ||
-    u.pendingWallet ||
     (former && (!swap || former.userId !== u.id)) ||
     [config.admin, config.treasury, config.service].includes(wallet) ||
     (u.wallet && u.wallet !== wallet && !swap)
   )
     fail('Ví được dành cho vai trò khác.')
-  if (swap && (u.kyc !== 'OK' || (await db.user.findFirst({ where: { wallet } }))))
-    fail('Cần xác minh lại hoặc chọn ví chưa liên kết.')
-  if (u.nonce?.includes('Đề nghị đổi ví #') && !swap) fail('Chọn ví mới khác với ví đã liên kết.')
+  if (u.nonce?.includes('Đổi ví ngay cho tài khoản #') && !swap)
+    fail('Chọn ví mới khác với ví đã liên kết.')
   if (
     !u.nonce ||
     u.expires < new Date() ||
-    !u.nonce.includes(getAddress(wallet)) ||
+    u.nonce.split('\n')[2] !== getAddress(wallet) ||
     verifyMessage(u.nonce, req.body.signature).toLowerCase() !== wallet
   )
     fail('Chữ ký không hợp lệ hoặc đã hết hạn.')
-  const changed = await db.user.updateMany({
-    where: { id: u.id, nonce: u.nonce, wallet: u.wallet, pendingWallet: null, kyc: u.kyc },
-    data: {
-      ...(swap ? { pendingWallet: wallet, lost: req.body.lost === true } : { wallet }),
-      nonce: null,
-      expires: null,
-    },
-  })
-  if (!changed.count) fail('Yêu cầu đã được sử dụng.')
-  if (!swap) {
-    await fund(wallet)
-    await register({ ...u, wallet })
-  }
-  res.json({ success: true })
+  await switchWallet(u, wallet, u.nonce)
+  res.json({ success: true, wallet })
 })
 app.post('/api/listings', auth, async (req, res) => {
   const u = req.user

@@ -373,7 +373,7 @@ function App() {
                   ? me.wallet
                     ? 'Ký bằng ví thử nghiệm · Hardhat 31337'
                     : 'Tạo ví thử nghiệm để nhận 10 ETH'
-                  : 'Ví ngoài · Cần MetaMask hoặc duyệt đổi ví'
+                  : 'Ví ngoài · Ký bằng MetaMask hoặc đổi địa chỉ trong Quản lý ví'
                 : 'Ký bằng MetaMask · Địa chỉ liên kết giữ nguyên'}
             </span>
             {local && !me.localAvailable && !me.admin && (

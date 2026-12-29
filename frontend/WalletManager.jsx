@@ -60,15 +60,11 @@ function WalletCard({ w, current, onRequest }) {
   )
 }
 export default function WalletManager({ verify }) {
-  const { me, busy, act, link, local } = useApp()
+  const { me, busy, act, link, local, changeMode } = useApp()
   const [target, choose] = useState(null)
-  const [lost, setLost] = useState(false)
-  const request = (w) => {
-    setLost(false)
-    choose(w)
-  }
+  const request = choose
   const close = () => choose(null)
-  const can = me.ready && !me.pendingWallet && !me.recheck
+  const can = me.wallet && me.emailOk
   const current = {
     ...me.walletInfo,
     address: me.wallet,
@@ -81,10 +77,11 @@ export default function WalletManager({ verify }) {
   )
   const submit = () =>
     act(async () => {
-      if (target.localAvailable) await api('local/link', { swap: true, lost })
-      else await linkWallet(target.address || null, true, lost)
       close()
-    }, 'Đã ghi nhận yêu cầu. Hãy xác minh lại danh tính để Admin duyệt.')
+      if (target.localAvailable) await api('local/link', { swap: true, address: target.address })
+      else await linkWallet(target.address || null, true)
+      changeMode(target.localAvailable ? 'local' : 'metamask')
+    }, 'Đã đổi ví. Tiền trong ví cũ được giữ nguyên.')
   return (
     <section className="stack walletHub">
       <div className="between">
@@ -107,43 +104,12 @@ export default function WalletManager({ verify }) {
           ))}
         </div>
       )}
-      {me.pendingWallet ? (
-        <div className="panel stack">
-          <b>
-            {me.kyc === 'PENDING' ? 'Đang chờ Admin duyệt đổi ví' : 'Cần xác minh lại danh tính'}
-          </b>
-          <div className="walletActions">
-            <Copy value={me.wallet} />
-            <ArrowRight size={16} />
-            <Copy value={me.pendingWallet} />
-          </div>
-          <p>Địa chỉ hiện tại được giữ đến khi Admin duyệt. ETH vẫn ở từng ví.</p>
-          {me.kyc === 'OK' && (
-            <div className="walletActions">
-              <button className="btn dark" onClick={verify}>
-                Xác minh lại danh tính
-              </button>
-              <button
-                className="btn light"
-                disabled={busy}
-                onClick={() =>
-                  act(
-                    () => api('wallet/cancel', { address: me.pendingWallet }),
-                    'Đã hủy yêu cầu đổi ví',
-                  )
-                }
-              >
-                Hủy yêu cầu
-              </button>
-            </div>
-          )}
-        </div>
-      ) : can ? (
+      {can ? (
         <div className="panel stack">
           <h3>Đổi địa chỉ liên kết</h3>
           <p>
-            Chuyển cách ký ở đầu trang vẫn giữ nguyên địa chỉ. Để giao dịch bằng địa chỉ khác, hãy
-            xác minh lại danh tính và chờ Admin duyệt. Tiền không tự chuyển giữa hai ví.
+            Chọn cách ký ở đầu trang để giữ nguyên địa chỉ. Khi đổi địa chỉ tại đây, ví mới sẽ được
+            dùng ngay sau khi xác nhận. Trạng thái KYC và uy tín được giữ nguyên.
           </p>
           <div className="walletActions">
             <button
@@ -159,7 +125,7 @@ export default function WalletManager({ verify }) {
                 className="btn light"
                 onClick={() => request({ localAvailable: true })}
               >
-                Yêu cầu ví Hardhat mới
+                Chuyển sang ví Hardhat
               </button>
             )}
           </div>
@@ -182,7 +148,7 @@ export default function WalletManager({ verify }) {
               <ArrowRight size={16} />
               <Copy value={h.next} />
             </div>
-            <small>Đã duyệt · {new Date(h.approvedAt).toLocaleString('vi-VN')}</small>
+            <small>Đã đổi · {new Date(h.approvedAt).toLocaleString('vi-VN')}</small>
           </div>
         ))}
         {older.map((w) => (
@@ -193,7 +159,7 @@ export default function WalletManager({ verify }) {
         ))}
       </div>
       {target && (
-        <Modal title={target.address ? 'Liên kết lại ví cũ' : 'Yêu cầu đổi ví'} close={close}>
+        <Modal title={target.address ? 'Liên kết lại ví cũ' : 'Đổi ví'} close={close}>
           <p>
             Địa chỉ hiện tại <b>{short(me.wallet)}</b>
           </p>
@@ -204,20 +170,15 @@ export default function WalletManager({ verify }) {
             <b>{target.address && short(target.address)}</b>
           </p>
           <div className="notice">
-            ETH không chuyển sang địa chỉ mới. Hoàn tất các phiên và đơn hàng, nhận lại cọc và rút
-            tiền từ hợp đồng trước khi đổi. Sau đó nộp lại KYC bằng cùng CCCD mô phỏng.
+            ETH và tiền có thể rút vẫn thuộc ví cũ. Hãy giữ quyền truy cập ví đó. Nếu đang có phiên,
+            đơn hàng hoặc hồ sơ đăng bán chưa xong, hãy hoàn tất trước khi đổi.
           </div>
-          <label className="check">
-            <input type="checkbox" checked={lost} onChange={(e) => setLost(e.target.checked)} />
-            Tôi đã mất quyền truy cập ví đang sử dụng
-          </label>
-          {lost && <p>Admin sẽ kiểm tra lại. Khoản chưa rút vẫn thuộc ví cũ.</p>}
           <div className="walletActions">
             <button className="btn light" onClick={close} disabled={busy}>
               Giữ ví hiện tại
             </button>
             <button className="btn primary" disabled={busy} onClick={submit}>
-              {target.localAvailable ? 'Gửi yêu cầu' : 'Ký bằng MetaMask'}
+              {target.localAvailable ? 'Xác nhận đổi ví' : 'Ký bằng MetaMask'}
             </button>
           </div>
         </Modal>
