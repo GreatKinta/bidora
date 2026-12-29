@@ -2,7 +2,7 @@
 
 **[Hướng dẫn từng bước kết nối MetaMask và demo hai phiên đấu giá](DEMO.md)** · [Kết quả kiểm thử](Kiem-thu.md)
 
-Đồ án chạy cục bộ trong Docker Desktop. Mở [Bidora](http://127.0.0.1:3080) khi ba dịch vụ đang chạy. Dùng hồ sơ trình duyệt riêng với MetaMask và tài khoản thử nghiệm. Không dùng ví chứa tiền thật.
+Đồ án chạy cục bộ trong Docker Desktop. Mở [Bidora](http://127.0.0.1:3080) khi ba dịch vụ đang chạy. Sau khi đăng nhập, chọn **Hardhat tích hợp** để demo không cần tiện ích hoặc **MetaMask** để tự ký. Xem [hướng dẫn chuyển chế độ](DEMO.md). Các bước cài tiện ích chỉ dành cho chế độ MetaMask. Không dùng ví chứa tiền thật.
 
 ## Mở trên Windows
 

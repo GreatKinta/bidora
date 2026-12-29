@@ -19,6 +19,12 @@ Bản bàn giao đã được chạy thử trên Docker Desktop với Linux cont
 | Kiểm tra nonce | Thử giá trị 0, lệch cao và thấp, sai ví, cùng chain ID nhưng khác khối, có giao dịch chờ | Đạt |
 | Số dư ETH | Đối chiếu số dư ví thử mới với RPC và xác minh quyền truy cập API số dư | Đạt |
 
+## Chuyển giữa Hardhat tích hợp và MetaMask
+
+- Bộ tích hợp kiểm tra xác minh email trước khi tạo ví, cấp 10 ETH, ngăn liên kết trùng, từ chối giả mạo người ký, sai hợp đồng, phương thức, quyền quản trị, nonce và mạng. Kiểm tra mở phiên theo đúng hồ sơ, cam kết, đọc mã cam kết, mở giá, thanh toán, đổi từ ví ngoài sau KYC và rút tiền người bán cùng quỹ.
+- Trên Edge với Docker thử riêng, đã chạy đăng ký, KYC, mua hàng và giải ngân không cần tiện ích. Đã thử Admin mở phiên, tải lại trang và kiểm tra màn hình 390 px.
+- Để kiểm tra chuyển chế độ, dùng cùng địa chỉ thử ở cả hai chế độ. Bấm hủy một lần khi cọc, kiểm tra số lượt không tăng. Đặt cọc bằng Hardhat, chuyển qua MetaMask để mở giá rồi trở về Hardhat thanh toán. Đã chạy kịch bản này với nhà cung cấp EIP-1193 mô phỏng. Cửa sổ ký của tiện ích thật cần kiểm tra riêng.
+
 ## Bổ sung trong V2
 
 - Hợp đồng kiểm tra quyền ký xác nhận sao lưu, thanh toán, giới hạn mua mới, hủy sau chốt, hoàn cọc đúng một lần, tạm dừng và tiếp tục, giải ngân đúng hạn, khiếu nại sát hạn, hoàn một phần và bảo toàn tổng tiền.

@@ -200,11 +200,14 @@ function Bid({ l, logs }) {
     if (b.tag !== tag || !/^0x[0-9a-f]{64}$/.test(b.salt) || typeof b.price !== 'string')
       throw Error('Tệp không thuộc phiên và ví này.')
     const contract = l.legacy ? config.legacy : config
-    const c = new Contract(contract.address, contract.abi, new BrowserProvider(window.ethereum))
-    if (
-      (await c.offers(l.lot, me.wallet)).digest !==
-      digest(contract, l.lot, me.wallet, b.price, b.salt)
-    )
+    const offer = config.local
+      ? await api('local/offer/' + l.lot)
+      : await new Contract(
+          contract.address,
+          contract.abi,
+          new BrowserProvider(window.ethereum),
+        ).offers(l.lot, me.wallet)
+    if (offer.digest !== digest(contract, l.lot, me.wallet, b.price, b.salt))
       throw Error('Tệp không khớp cam kết.')
     setPrice(b.price)
     setSalt(b.salt)
@@ -228,7 +231,7 @@ function Bid({ l, logs }) {
   if (!me.ready && !me.wallet)
     return (
       <button className="btn primary" onClick={link}>
-        Liên kết MetaMask
+        {config.local ? 'Tạo ví Hardhat' : 'Liên kết MetaMask'}
       </button>
     )
   if (p === 7)

@@ -216,10 +216,54 @@ async function main() {
   const transfer = await fresh.connect(rpc).sendTransaction({ to: signer(9).address, value: 1n })
   const mined = await transfer.wait()
   const c = new ethers.Contract(config.address, config.abi, await rpc.getSigner(0))
+  const local = session()
+  const demoEmail = 'local-test@example.org'
+  await local('register', { ...credentials, email: demoEmail })
+  await local('local/link', {}, 403)
+  await local('email', { code: otp(demoEmail) })
+  const linked = await local('local/link', {})
+  assert.equal((await local('me')).wallet, linked.wallet)
+  assert.equal(await rpc.getBalance(linked.wallet), ethers.parseEther('10'))
+  await local('local/link', {}, 400)
+  await admin('local/link', {}, 403)
+  assert.equal((await stranger('me')).localAvailable, false)
+  const sendLocal = async (actor, method, args, value = 0n, patch = {}, expected = 200) => {
+    const from = (await actor('me')).wallet
+    const body = {
+      from,
+      to: c.target,
+      run: config.run,
+      nonce: await rpc.getTransactionCount(from, 'pending'),
+      value: String(value),
+      data: c.interface.encodeFunctionData(method, args),
+      ...patch,
+    }
+    const out = await actor('local/send', body, expected)
+    if (expected === 200) {
+      const receipt = await rpc.getTransactionReceipt(out.hash)
+      assert.equal(receipt.from.toLowerCase(), from)
+      assert.equal(receipt.status, 1)
+    }
+    return out
+  }
+  await sendLocal(local, 'withdraw', [], 0n, { from: config.treasury }, 403)
+  await sendLocal(other, 'withdraw', [], 0n, { from: config.admin }, 403)
+  await sendLocal(other, 'withdraw', [], 0n, { to: config.service }, 403)
+  await sendLocal(admin, 'permissions', [linked.wallet, true, 0, 0], 0n, {}, 403)
+  await sendLocal(stranger, 'withdraw', [], 0n, {}, 403)
+  await sendLocal(other, 'withdraw', [], 0n, { nonce: 99999 }, 400)
+  await sendLocal(local, 'finalize', [1], 0n, { run: 'different' }, 403)
+  await sendLocal(local, 'commit', [1, ethers.ZeroHash, '0x'], 0n, {}, 403)
+  console.log(
+    'PASS local wallet creation, funding, sender isolation, role, method, nonce and network checks',
+  )
   async function approve(r) {
     const row = (await admin('me')).rows.find((x) => x.id === r.id)
-    const tx = await c.create(...row.args)
-    await tx.wait()
+    await sendLocal(user, 'create', row.args, 0n, {}, 403)
+    const altered = [...row.args]
+    altered[2] = linked.wallet
+    await sendLocal(admin, 'create', altered, 0n, {}, 400)
+    const tx = await sendLocal(admin, 'create', row.args)
     await admin('review', { id: r.id, hash: tx.hash })
     await admin('review', { id: r.id, hash: tx.hash })
     return Number(await c.count())
@@ -244,7 +288,8 @@ async function main() {
     const password = 'buyer-password'
     const cipher = await seal(info, password)
     const { proof } = await other('backup/' + n, { digest: hash, cipher })
-    await (await bidder.commit(n, hash, proof, { value: ethers.parseEther('0.2') })).wait()
+    await sendLocal(other, 'commit', [n, hash, proof], ethers.parseEther('0.2'))
+    assert.equal((await other('local/offer/' + n)).digest, hash)
     const stored = await other('backup/' + n)
     assert.deepEqual(await unseal(stored.cipher, password, info.tag), info)
     await user('backup/' + n, undefined, 404)
@@ -257,6 +302,7 @@ async function main() {
     })
   async function restart() {
     const before = await user('market?refresh=1')
+    const previousWallet = await stranger('me')
     const nonces = async () =>
       Promise.all([0, 1, 8, 9].map((i) => rpc.getTransactionCount(signer(i).address)))
     const counts = await nonces()
@@ -273,7 +319,8 @@ async function main() {
     assert(after.clock >= before.clock - 1 && after.clock < before.clock + 60)
     assert.equal(await checkRPC.getBalance(fresh.address), ethers.parseEther('10') - mined.fee - 1n)
     assert.equal((await rpc.getTransactionReceipt(transfer.hash)).blockHash, mined.blockHash)
-    assert.equal((await stranger('me')).walletInfo.nonce, 1)
+    assert.equal(await rpc.getTransactionCount(fresh.address), 1)
+    assert.deepEqual((await stranger('me')).walletInfo, previousWallet.walletInfo)
     console.log(
       'PASS recovered network, time, event hashes, balances, deadlines and nonces',
       after.block,
@@ -309,13 +356,13 @@ async function main() {
   await bid(final)
   await next(final)
   await restart()
-  await (await bidder.reveal(final, ethers.parseEther('2'), ethers.ZeroHash)).wait()
+  await sendLocal(other, 'reveal', [final, ethers.parseEther('2'), ethers.ZeroHash])
   await next(final)
   const { proof } = await other('orders/' + final, {
     kind: 'address',
     note: 'Demo · 0123456789 · 123 demo shipping',
   })
-  await (await bidder.pay(final, proof, { value: ethers.parseEther('1.8') })).wait()
+  await sendLocal(other, 'pay', [final, proof], ethers.parseEther('1.8'))
   assert.equal((await user('me')).balance, '0')
   const order = 'orders/' + final
   await stranger(order, undefined, 403)
@@ -396,6 +443,37 @@ async function main() {
   assert.equal(await c.balance(signer(9).address), ethers.parseEther('0.9'))
   assert.equal(await c.verified(signer(9).address), false)
   console.log('PASS lost wallet exception, no balance transfer')
+  const swap = await stranger('local/link', { swap: true })
+  assert(swap.swap)
+  assert.equal((await stranger('me')).wallet, fresh.address.toLowerCase())
+  await stranger('identity', {
+    fullName: 'Demo Test',
+    number: '000000000010',
+    dob: '2001-01-01',
+    photos: [image, image, image],
+  })
+  await admin('kyc', { id: guest, approve: true })
+  assert.equal((await stranger('me')).wallet, swap.wallet)
+  assert((await stranger('me')).demoWallet)
+  assert.equal(await rpc.getBalance(swap.wallet), ethers.parseEther('10'))
+  await sendLocal(user, 'withdraw', [])
+  assert.equal((await user('me')).balance, '0')
+  await sendLocal(user, 'withdraw', [], 0n, { from: config.treasury }, 403)
+  const treasuryNonce = await rpc.getTransactionCount(config.treasury)
+  const treasuryTx = await admin('local/send', {
+    from: config.treasury,
+    to: c.target,
+    run: config.run,
+    nonce: treasuryNonce,
+    value: '0',
+    data: c.interface.encodeFunctionData('withdraw', []),
+  })
+  assert.equal(
+    (await rpc.getTransactionReceipt(treasuryTx.hash)).from.toLowerCase(),
+    config.treasury,
+  )
+  assert.equal(await c.balance(config.treasury), 0n)
+  console.log('PASS external wallet rotation after KYC, seller and treasury withdrawal')
   await restart()
 }
 try {

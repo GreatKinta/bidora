@@ -2,6 +2,17 @@
 
 **Mục tiêu:** Tự tạo một người bán và ba người mua. Admin mở phiên thứ nhất để bán thành công, sau đó mở phiên thứ hai để chứng minh cách xử lý vi phạm. Chỉ dùng ETH thử nghiệm ở mạng Hardhat 31337.
 
+## Chọn Hardhat tích hợp hoặc MetaMask
+
+Sau khi đăng nhập, dùng bộ chọn phía trên trang. Bidora ghi nhớ lựa chọn theo tài khoản và mạng trong tab này. MetaMask là mặc định. Nếu tiện ích còn yêu cầu cũ, từ chối yêu cầu đó nếu có thể, tải lại trang và kiểm tra lịch sử trước khi thử lại. Chuyển chế độ không gửi lại giao dịch.
+
+- **Admin, người bán mẫu và ví thử mặc định của Hardhat** có thể chọn **Hardhat tích hợp** để ký bằng đúng địa chỉ đã liên kết. Khi duyệt sản phẩm, kiểm tra thông tin rồi xác nhận ngay trên Bidora. Không cần mở tiện ích.
+- **Người mới** xác minh OTP, chọn **Hardhat tích hợp → Tạo ví Hardhat**, xác nhận để được cấp 10 ETH thử nghiệm, rồi nộp KYC giả lập. Với địa chỉ do ứng dụng cấp, có thể chuyển sang MetaMask và nhập chính ví thử đó. Đọc số sau chữ **Ví demo #** rồi thay số 5 trong lệnh `docker compose exec -T app npm run wallets -- 5`. Chỉ chạy trong thư mục dự án, tắt chia sẻ màn hình và đối chiếu địa chỉ trước khi nhập khóa thử. Không gửi khóa vào chat.
+- **Ví riêng do MetaMask tạo** cần MetaMask để ký. Muốn thay địa chỉ, chọn Hardhat tích hợp rồi vào **Xác minh & bảo mật → Yêu cầu đổi ví**. Hoàn tất các nghĩa vụ và rút số dư trước khi yêu cầu ví Hardhat mới. Xác minh lại và chờ Admin duyệt. Đổi địa chỉ không chuyển số dư cũ.
+- Hai chế độ dùng chung Hardhat 31337. Chuyển cách ký trên cùng địa chỉ giữ nguyên cam kết và bản sao lưu. Mỗi giao dịch tích hợp cần xác nhận trên trang. Đối chiếu số dư và lịch sử ở mục Minh bạch.
+
+Chỉ dùng trong Docker cục bộ. Ví tích hợp dùng khóa thử công khai, máy chủ ký giao dịch theo phiên đăng nhập. Không dùng tiền thật, địa chỉ ví thật hoặc công khai cổng dịch vụ.
+
 ## Video demo V2
 
 [Xem hoặc tải video có chú thích tiếng Việt, 2 phút 45 giây](docs/Bidora-V2-Demo.mp4). Các ảnh chụp từ những phiên thử độc lập trên Hardhat dùng ví mô phỏng và Mailpit. Video không có âm thanh.

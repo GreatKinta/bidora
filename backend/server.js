@@ -1,3 +1,5 @@
+import { demo } from './demo-key.js'
+import { localAddress, localWallet } from './local-wallet.js'
 import { access } from './access.js'
 import { operations } from './operations.js'
 import { worker } from './worker.js'
@@ -144,6 +146,7 @@ function session(res, u) {
   res.cookie('bidora', token, opts)
 }
 const ctx = { db, app, key, fail, auth, admin, session, getMarket }
+localWallet(ctx)
 const issue = access(ctx)
 const sync = worker(ctx)
 operations({ ...ctx, sync })
@@ -228,6 +231,8 @@ app.get(
     res.set('Cache-Control', 'no-store').json({
       ...u,
       walletInfo: await walletInfo(u.wallet),
+      localAvailable: localAddress(u),
+      demoWallet: !!u.wallet && u.wallet === demo(u).address.toLowerCase(),
       oldWallets: await db.oldWallet.findMany({ where: { userId: u.id } }),
       history: await db.incident.findMany({
         where: u.admin ? {} : { userId: u.id },

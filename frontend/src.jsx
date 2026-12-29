@@ -219,6 +219,8 @@ function App() {
       user(null)
     }
   }
+  const pref = 'bidora-wallet:' + config?.run + ':' + me?.id
+  const local = sessionStorage.getItem(pref) === 'local'
   const [walletKey, updateKey] = useState(0)
   async function refresh(force = false) {
     try {
@@ -238,22 +240,25 @@ function App() {
       window.scrollTo(0, 0)
     }
     window.addEventListener('hashchange', hash)
+    api('config')
+      .then(configure)
+      .catch(() => offline(true))
+    account()
+    return () => window.removeEventListener('hashchange', hash)
+  }, [])
+  useEffect(() => {
+    if (local || !me) return
     const onAccount = () => {
       updateKey((k) => k + 1)
       account()
     }
     window.ethereum?.on?.('accountsChanged', onAccount)
     window.ethereum?.on?.('chainChanged', onAccount)
-    api('config')
-      .then(configure)
-      .catch(() => offline(true))
-    account()
     return () => {
-      window.removeEventListener('hashchange', hash)
       window.ethereum?.removeListener?.('accountsChanged', onAccount)
       window.ethereum?.removeListener?.('chainChanged', onAccount)
     }
-  }, [])
+  }, [local, me?.id])
   useEffect(() => {
     if (!config) return
     refresh()
@@ -298,22 +303,39 @@ function App() {
       wait(false)
     }
   }
+  const changeMode = (mode) => {
+    if ((mode === 'local') === local) return
+    sessionStorage.setItem(pref, mode)
+    setError('')
+    notify('')
+    updateKey((k) => k + 1)
+  }
+  const signingConfig = { ...config, local }
   const link = () =>
-    act(
-      () => linkWallet(me.wallet),
-      'Đã liên kết ví. Kiểm tra tình trạng xác minh để tham gia đấu giá.',
-    )
+    act(async () => {
+      if (!local) return linkWallet(me.wallet)
+      if (!confirm('Tạo ví Hardhat thử nghiệm riêng cho tài khoản này và liên kết với Bidora?'))
+        return false
+      await api('local/link', {})
+    }, 'Đã liên kết ví. Kiểm tra tình trạng xác minh để tham gia đấu giá.')
   const tx = (name, ...args) => {
     const legacy =
       config.legacy &&
       ['refund', 'pay', 'commit', 'reveal', 'finalize'].includes(name) &&
       args[0] <= config.legacy.offset
-    return transact(legacy ? { ...config, ...config.legacy } : config, me?.wallet, name, ...args)
+    return transact(
+      legacy ? { ...signingConfig, ...config.legacy } : signingConfig,
+      me?.wallet,
+      name,
+      ...args,
+    )
   }
   const value = {
     ...market,
     walletKey,
-    config,
+    local,
+    changeMode,
+    config: signingConfig,
     now,
     me,
     dialog,
@@ -335,6 +357,32 @@ function App() {
     <Context.Provider value={value}>
       <Header />
       <main className="wrap">
+        {me && config && (
+          <div className="modeBar">
+            <div className="modeSwitch" role="group" aria-label="Chế độ ký giao dịch">
+              <button disabled={busy} aria-pressed={!local} onClick={() => changeMode('metamask')}>
+                MetaMask
+              </button>
+              <button disabled={busy} aria-pressed={local} onClick={() => changeMode('local')}>
+                Hardhat tích hợp
+              </button>
+            </div>
+            <span>
+              {local
+                ? me.localAvailable
+                  ? me.wallet
+                    ? 'Ký bằng ví thử nghiệm · Hardhat 31337'
+                    : 'Tạo ví thử nghiệm để nhận 10 ETH'
+                  : 'Ví ngoài · Cần MetaMask hoặc duyệt đổi ví'
+                : 'Ký bằng tiện ích MetaMask'}
+            </span>
+            {local && !me.localAvailable && (
+              <button className="link" onClick={() => go('account/security')}>
+                Đổi ví
+              </button>
+            )}
+          </div>
+        )}
         {down && (
           <div className="notice">
             Mất kết nối tới máy chủ.{' '}
@@ -379,8 +427,8 @@ function App() {
         <div role="status" className={'toast ' + (error ? 'fault' : '')}>
           {busy ? (
             <>
-              <LoaderCircle className="animate-spin" size={18} /> Đang xử lý, kiểm tra MetaMask nếu
-              cần ký…
+              <LoaderCircle className="animate-spin" size={18} />{' '}
+              {local ? 'Đang xử lý trên Hardhat…' : 'Đang xử lý, kiểm tra MetaMask nếu cần ký…'}
             </>
           ) : (
             error || note

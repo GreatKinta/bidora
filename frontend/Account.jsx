@@ -92,7 +92,7 @@ function Row({ row }) {
   )
 }
 export function Account() {
-  const { me, link, go, act, tx, lots, events, busy, penalties } = useApp()
+  const { me, local, link, go, act, tx, lots, events, busy, penalties } = useApp()
   const { config, param, now } = useApp()
   const [tab, set] = useState(
     param === 'security' ? 'Xác minh & bảo mật' : param === 'orders' ? 'Đơn hàng' : '',
@@ -129,7 +129,7 @@ export function Account() {
           </span>
         ) : (
           <button className="btn dark" disabled={busy} onClick={link}>
-            Liên kết MetaMask
+            {local ? 'Tạo ví Hardhat' : 'Liên kết MetaMask'}
           </button>
         )}
         {!me.admin && (

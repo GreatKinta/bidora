@@ -216,7 +216,7 @@ function Review({ person: p }) {
   )
 }
 export function Security() {
-  const { me, act, busy, now, config, link } = useApp()
+  const { me, act, busy, now, config, link, local } = useApp()
   const [lost, setLost] = useState(false)
   const waiting = me.people.filter((p) => p.kyc === 'PENDING')
   return (
@@ -242,7 +242,7 @@ export function Security() {
               <Verify />
             ) : !me.wallet ? (
               <button className="btn dark" onClick={link}>
-                Liên kết MetaMask
+                {local ? 'Tạo ví Hardhat' : 'Liên kết MetaMask'}
               </button>
             ) : me.kyc === 'PENDING' ? (
               <p>Admin đang kiểm tra hồ sơ. Bạn có thể tiếp tục xem các phiên đấu giá.</p>
@@ -300,12 +300,15 @@ export function Security() {
             ) : (
               <>
                 <p className="success">Email, hồ sơ và ví đã xác minh.</p>
-                <details>
+                <details hidden={local && me.localAvailable}>
                   <summary>Yêu cầu đổi ví</summary>
                   <div className="stack compact">
                     <p>
-                      Hoàn tất nghĩa vụ và rút hết tiền trước khi chuyển sang ví mới. Chọn ví mới
-                      trong MetaMask, ký và nộp lại KYC. Tiền cũ không chuyển theo.
+                      Hoàn tất nghĩa vụ và rút hết tiền trước khi chuyển sang ví mới.{' '}
+                      {local
+                        ? 'Gửi yêu cầu cấp địa chỉ Hardhat rồi nộp lại KYC.'
+                        : 'Chọn ví mới trong MetaMask, ký và nộp lại KYC.'}{' '}
+                      Tiền cũ không chuyển theo.
                     </p>
                     <label className="check">
                       <input
@@ -319,10 +322,16 @@ export function Security() {
                       disabled={busy}
                       className="btn light"
                       onClick={() =>
-                        act(() => linkWallet(null, true, lost), 'Hãy nộp hồ sơ xác minh lại')
+                        act(
+                          () =>
+                            local
+                              ? api('local/link', { swap: true, lost })
+                              : linkWallet(null, true, lost),
+                          'Hãy nộp hồ sơ xác minh lại',
+                        )
                       }
                     >
-                      Ký bằng ví mới
+                      {local ? 'Yêu cầu ví Hardhat mới' : 'Ký bằng ví mới'}
                     </button>
                   </div>
                 </details>

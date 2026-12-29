@@ -202,6 +202,56 @@ export async function linkWallet(expected, swap = false, lost = false) {
   await api('link', { wallet: address, signature, lost })
 }
 export async function transact(config, expected, method, ...args) {
+  if (config.local) {
+    if (!expected) throw Error('Cần liên kết ví thử nghiệm.')
+    const request = await new Contract(config.address, config.abi)[method].populateTransaction(
+      ...args,
+    )
+    const status = await api('wallet?address=' + expected)
+    const labels = {
+      create: 'Mở phiên',
+      commit: 'Cam kết và đặt cọc',
+      reveal: 'Công khai giá',
+      pay: 'Thanh toán',
+      receiveGoods: 'Giải ngân',
+      withdraw: 'Rút tiền về ví',
+      refund: 'Nhận lại cọc',
+      finalize: 'Chốt phiên',
+    }
+    const label =
+      labels[method] +
+      (method === 'create'
+        ? ' · ' + short(args[2]) + ' · khởi điểm ' + eth(args[3]) + ' ETH'
+        : args.length
+          ? ' · phiên ' + code(args[0])
+          : '')
+    const amount = request.value
+      ? 'Gửi ' + eth(request.value) + ' ETH'
+      : method === 'reveal'
+        ? 'Giá ' + eth(args[1]) + ' ETH'
+        : 'Chỉ trả phí mạng'
+    if (
+      !window.confirm(
+        'Hardhat 31337 · ETH thử nghiệm\n' +
+          label +
+          '\nVí ' +
+          short(expected) +
+          ' · ' +
+          amount +
+          '\nXác nhận giao dịch?',
+      )
+    )
+      throw Error('Đã hủy xác nhận trên ví Hardhat.')
+    const result = await api('local/send', {
+      run: config.run,
+      from: expected,
+      to: config.address,
+      nonce: status.nonce,
+      data: request.data,
+      value: String(request.value ?? 0),
+    })
+    return result.hash
+  }
   const mm = window.ethereum
   const signer = await wallet(expected, mm)
   const c = new Contract(config.address, config.abi, signer)
