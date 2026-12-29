@@ -293,6 +293,85 @@ export async function bootstrap(db, password) {
     }
   }
 }
+// A new sample represents another simulated item. Keep the previous listing and its funds intact.
+let seeding = false
+export async function renewSamples(db, market, fail) {
+  if (seeding) fail('Đang tạo phiên mẫu.', 409)
+  seeding = true
+  try {
+    const owner = await db.user.findUnique({ where: { email: 'seller@bidora.local' } })
+    if (
+      !owner ||
+      owner.blocked ||
+      owner.recheck ||
+      owner.sellUntil > market.clock ||
+      !owner.wallet ||
+      !(await chain.verified(owner.wallet))
+    )
+      fail('Người bán mẫu chưa đủ điều kiện.')
+    const opened = []
+    for (const [i, title, category, floor, deposit, mins, description] of samples) {
+      const image = '/lots/' + i + '.jpg'
+      const history = market.lots.filter((l) => l.id.startsWith('sample-v2-') && l.image === image)
+      if (history.some((l) => l.state < 2 || (l.stage && l.stage !== 7))) continue
+      const key = 'sample-v2-' + run + '-renew-' + i + '-' + (history.at(-1)?.lot || 0)
+      const row = await db.listing.upsert({
+        where: { id: key },
+        update: {},
+        create: {
+          id: key,
+          product: randomUUID(),
+          sellerId: owner.id,
+          title,
+          category,
+          description,
+          image,
+          floor,
+          deposit,
+          minutes: mins + ',60,60',
+          run,
+        },
+        include,
+      })
+      if (row.lot) continue
+      const existing = await chain.queryFilter(chain.filters.Created(null, null, id(key)))
+      const log = existing[0] || (await (await chain.create(...creation(row))).wait()).logs[0]
+      if (!(await confirm(db, row, log))) fail('Không thể đối chiếu phiên mẫu.')
+      opened.push(Number(log.args.id))
+    }
+    return opened
+  } finally {
+    seeding = false
+  }
+}
+
+// Cache immutable mined transaction facts, never calldata or reveal secrets.
+const facts = new Map()
+async function fact(e) {
+  const key = e.blockHash + ':' + e.transactionHash
+  if (!facts.has(key)) {
+    const [tx, receipt, block] = await Promise.all([
+      rpc.getTransaction(e.transactionHash),
+      rpc.getTransactionReceipt(e.transactionHash),
+      rpc.getBlock(e.blockNumber),
+    ])
+    if (!tx || !receipt || block.hash !== e.blockHash || receipt.blockHash !== e.blockHash)
+      throw Error('Receipt mismatch')
+    if (facts.size >= 4096) facts.delete(facts.keys().next().value)
+    facts.set(key, {
+      stamp: block.timestamp,
+      signer: tx.from,
+      gas: String(receipt.fee),
+      value: String(tx.value),
+      method: (e.address.toLowerCase() === chain.target.toLowerCase()
+        ? chain
+        : legacy
+      ).interface.getFunction(tx.data.slice(0, 10))?.name,
+      contract: e.address,
+    })
+  }
+  return facts.get(key)
+}
 export function logEntry(e) {
   const data = Object.fromEntries(e.fragment.inputs.map((k, i) => [k.name, String(e.args[i])]))
   return { ...data, type: e.eventName, hash: e.transactionHash, block: e.blockNumber }
@@ -312,6 +391,17 @@ export async function snapshot(db) {
   const events = [...oldEvents, ...current].sort(
     (a, b) => a.blockNumber - b.blockNumber || a.index - b.index,
   )
+  const unique = new Map(
+    events
+      .filter((e) => e.fragment && e.eventName !== 'Registered')
+      .map((e) => [e.transactionHash, e]),
+  )
+  const details = new Map()
+  const list = [...unique.values()]
+  for (let i = 0; i < list.length; i += 12)
+    await Promise.all(
+      list.slice(i, i + 12).map(async (e) => details.set(e.transactionHash, await fact(e))),
+    )
   const created = current.filter((e) => e.eventName === 'Created')
   for (const row of await db.listing.findMany({
     where: { status: { in: ['PENDING', 'RELIST'] } },
@@ -351,6 +441,17 @@ export async function snapshot(db) {
         updated: Number(o?.updated || 0),
         refund: String(o?.refund || 0),
         fault: Number(o?.fault || 0),
+        resolution:
+          current
+            .find(
+              (e) =>
+                e.eventName === 'Moderated' &&
+                Number(e.args.id) === n &&
+                current.some(
+                  (s) => s.eventName === 'Settled' && s.transactionHash === e.transactionHash,
+                ),
+            )
+            ?.args.action.toString() || null,
         tracked: !!o?.tracked,
         returnTracked: !!o?.returnTracked,
         extended: !!o?.extended,
@@ -368,7 +469,9 @@ export async function snapshot(db) {
   return {
     run,
     lots,
-    events: events.filter((e) => e.fragment && e.eventName !== 'Registered').map(logEntry),
+    events: events
+      .filter((e) => e.fragment && e.eventName !== 'Registered')
+      .map((e) => ({ ...logEntry(e), ...details.get(e.transactionHash) })),
     block: head.number,
     clock: await chainTime(head),
     fees: String(revenue),

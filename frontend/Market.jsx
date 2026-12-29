@@ -148,7 +148,10 @@ export default function Market() {
     items.sort((a, b) => (deadline(a, now) || Infinity) - (deadline(b, now) || Infinity))
   if (sort === 'new') items.reverse()
   if (sort === 'price') items.sort((a, b) => Number(a.floor) - Number(b.floor))
-  const recentFirst = (a, b) => Number(a.legacy) - Number(b.legacy)
+  const recentFirst = (a, b) =>
+    Number(a.legacy) - Number(b.legacy) ||
+    Number(a.state >= 2) - Number(b.state >= 2) ||
+    b.lot - a.lot
   if (sort === 'featured') items.sort(recentFirst)
   const active = lots.filter((l) => phase(l, now) < 2).sort(recentFirst)
   const cards =

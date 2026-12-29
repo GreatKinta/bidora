@@ -33,3 +33,10 @@ Bản bàn giao đã được chạy thử trên Docker Desktop với Linux cont
 - Thử riêng trên bản sao hai volume V1. Kiểm tra đủ 9 phiên cũ cùng 9 phiên V2. Chromium dùng ví EIP-1193 mô phỏng nối với Hardhat, đăng ký, đọc thư từ Mailpit, tải ảnh KYC, ký ví, sao lưu và khôi phục giá, mở giá, thanh toán ký quỹ và mở danh sách đơn trên màn hình 390 px. Đã thử nhập vận đơn, xác nhận giao, nhận hàng và đánh giá, đối chiếu số dư người bán 2.94 ETH khi giá trúng 3 ETH.
 
 Bài thử trình duyệt tách khỏi Test.cmd. Để kiểm tra thủ công, làm theo [DEMO.md](DEMO.md). Tiện ích MetaMask thật, SMTP bên ngoài, kiểm tra tải và kiểm toán hợp đồng độc lập chưa nằm trong bộ thử này.
+
+## Đối soát và công cụ demo
+
+- `npm run check` kiểm tra trạng thái hoàn một phần, hoàn đủ, số tiền giữ hộ, gộp sự kiện trùng giao dịch, rút gộp và phân biệt địa chỉ hợp đồng.
+- Kiểm tra yêu cầu tua thiếu xác nhận, bản xem trước cũ sau khi có giá mới, quyền tạo mẫu, tạo lặp và khôi phục chuỗi sau khi tạo mẫu.
+- Kiểm tra mã hàm RPC không hợp lệ trả lỗi, không tạo khối, hàm đọc hợp lệ vẫn hoạt động. Mô phỏng lỗi StackOverflow bằng hàm giả để kiểm tra việc gọi lại khi đổi khối.
+- Kiểm tra giao diện trên bản sao Docker ở 390 px và màn hình máy tính. So sánh biên lai với tiền đã nộp, tiền hoàn, gas và khối rút. Thử in PDF, chuyển tab xét duyệt, tạo lại mẫu, hủy và xác nhận tua.

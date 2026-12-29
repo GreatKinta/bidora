@@ -1,3 +1,5 @@
+import { timePreview } from '../shared/orders.js'
+import { renewSamples } from './chain.js'
 import { demo } from './demo-key.js'
 import { localAddress, localWallet } from './local-wallet.js'
 import { access } from './access.js'
@@ -383,25 +385,39 @@ app.post('/api/review', auth, admin, async (req, res) => {
   }
   res.json({ ok: true })
 })
+let advancing = false
+app.post('/api/samples', auth, admin, async (req, res) => {
+  const m = await getMarket(true)
+  if (req.body.run !== run || req.body.block !== m.block || advancing)
+    fail('Dữ liệu đã thay đổi. Tải lại trước khi tạo mẫu.', 409)
+  advancing = true
+  try {
+    const opened = await renewSamples(db, m, fail)
+    checked = 0
+    res.json({ opened })
+  } finally {
+    advancing = false
+  }
+})
 app.post('/api/advance', auth, admin, async (req, res) => {
-  const n = z.number().int().positive().parse(req.body.lot)
-  const market = await getMarket(true),
-    lot = market.lots.find((l) => l.lot === n)
-  if (!lot) fail('Không có phiên.')
-  const times = lot.paused
-    ? [lot.paused + 172800]
-    : lot.stage
-      ? [lot.due]
-      : lot.state < 2
-        ? [lot.bidEnd, lot.revealEnd, lot.payEnd]
-        : []
-  const next = times.find((t) => t > market.clock)
-  if (!next) fail('Không còn mốc tự động.')
-  await rpc.send('evm_setNextBlockTimestamp', [Number(next)])
-  await rpc.send('evm_mine', [])
-  await sync()
-  checked = 0
-  res.json({ ok: true })
+  if (advancing) fail('Đang tua thời gian.', 409)
+  advancing = true
+  try {
+    const n = z.number().int().positive().parse(req.body.lot)
+    const plan = timePreview(await getMarket(true), n)
+    if (!plan) fail('Không còn mốc tự động.')
+    const token = id(JSON.stringify([run, plan]))
+    if (req.body.preview === true) return res.json({ ...plan, token })
+    if (req.body.token !== token || (await rpc.getBlockNumber()) !== plan.block)
+      fail('Mốc hoặc danh sách phiên đã thay đổi. Xem lại cảnh báo trước khi tua.', 409)
+    await rpc.send('evm_setNextBlockTimestamp', [plan.next])
+    await rpc.send('evm_mine', [])
+    await sync()
+    checked = 0
+    res.json({ ok: true })
+  } finally {
+    advancing = false
+  }
 })
 app.post('/api/block', auth, admin, async (req, res) => {
   const result = await db.user.updateMany({

@@ -215,141 +215,148 @@ function Review({ person: p }) {
     </article>
   )
 }
-export function Security() {
+export function Security({ passwordOnly = false }) {
   const { me, act, busy, now, config, link, local } = useApp()
   const [lost, setLost] = useState(false)
+  if (passwordOnly)
+    return (
+      <section className="panel stack">
+        <h3>Đổi mật khẩu</h3>
+        <Passwords />
+      </section>
+    )
   const waiting = me.people.filter((p) => p.kyc === 'PENDING')
+  if (me.admin)
+    return (
+      <section className="stack">
+        <h2>Hồ sơ KYC chờ duyệt · {waiting.length}</h2>
+        {waiting.map((p) => (
+          <Review person={p} key={p.id} />
+        ))}
+        {!waiting.length && <div className="panel">Không có yêu cầu mới.</div>}
+      </section>
+    )
   return (
     <div className="workgrid">
       <div className="stack">
-        {me.admin ? (
-          <>
-            <h2>Hồ sơ chờ duyệt · {waiting.length}</h2>
-            {waiting.map((p) => (
-              <Review person={p} key={p.id} />
-            ))}
-            {!waiting.length && <div className="panel">Không có yêu cầu mới.</div>}
-          </>
-        ) : (
-          <section className="panel stack">
-            <div className="between">
-              <h2 className="row">
-                <ShieldCheck /> Danh tính
-              </h2>
-              <b>{kycNames[me.kyc]}</b>
-            </div>
-            {!me.emailOk ? (
-              <Verify />
-            ) : !me.wallet ? (
-              <button className="btn dark" onClick={link}>
-                {local ? 'Tạo ví Hardhat' : 'Liên kết MetaMask'}
+        <section className="panel stack">
+          <div className="between">
+            <h2 className="row">
+              <ShieldCheck /> Danh tính
+            </h2>
+            <b>{kycNames[me.kyc]}</b>
+          </div>
+          {!me.emailOk ? (
+            <Verify />
+          ) : !me.wallet ? (
+            <button className="btn dark" onClick={link}>
+              {local ? 'Tạo ví Hardhat' : 'Liên kết MetaMask'}
+            </button>
+          ) : me.kyc === 'PENDING' ? (
+            <p>Admin đang kiểm tra hồ sơ. Bạn có thể tiếp tục xem các phiên đấu giá.</p>
+          ) : me.kyc !== 'OK' || me.pendingWallet || me.recheck ? (
+            <form
+              className="stack"
+              onSubmit={(e) => {
+                e.preventDefault()
+                const f = new FormData(e.currentTarget)
+                act(async () => {
+                  const photos = await Promise.all(f.getAll('photo').map(fileData))
+                  await api('identity', {
+                    fullName: f.get('name'),
+                    number: f.get('number'),
+                    dob: f.get('dob'),
+                    photos,
+                  })
+                }, 'Đã gửi hồ sơ xác minh')
+              }}
+            >
+              {me.pendingWallet && (
+                <strong>Xác minh lại để đổi sang {short(me.pendingWallet)}</strong>
+              )}
+              {me.kycNote && <p>{me.kycNote}</p>}
+              <p className="notice">
+                KYC mô phỏng · Chỉ dùng giấy tờ và ảnh giả lập. Không tải dữ liệu thật.
+              </p>
+              <label>
+                Họ tên
+                <input name="name" defaultValue={me.name} minLength={3} required />
+              </label>
+              <label>
+                Ngày sinh
+                <input type="date" name="dob" required />
+              </label>
+              <label>
+                Số CCCD giả lập
+                <input name="number" pattern="[0-9]{12}" placeholder="12 chữ số" required />
+              </label>
+              {['Mặt trước', 'Mặt sau', 'Chân dung'].map((k) => (
+                <label key={k}>
+                  {k}
+                  <input
+                    type="file"
+                    name="photo"
+                    accept="image/jpeg,image/png,image/webp"
+                    required
+                  />
+                </label>
+              ))}
+              <button className="btn primary" disabled={busy}>
+                <FileCheck2 size={18} /> Gửi Admin xét duyệt
               </button>
-            ) : me.kyc === 'PENDING' ? (
-              <p>Admin đang kiểm tra hồ sơ. Bạn có thể tiếp tục xem các phiên đấu giá.</p>
-            ) : me.kyc !== 'OK' || me.pendingWallet || me.recheck ? (
-              <form
-                className="stack"
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  const f = new FormData(e.currentTarget)
-                  act(async () => {
-                    const photos = await Promise.all(f.getAll('photo').map(fileData))
-                    await api('identity', {
-                      fullName: f.get('name'),
-                      number: f.get('number'),
-                      dob: f.get('dob'),
-                      photos,
-                    })
-                  }, 'Đã gửi hồ sơ xác minh')
-                }}
-              >
-                {me.pendingWallet && (
-                  <strong>Xác minh lại để đổi sang {short(me.pendingWallet)}</strong>
-                )}
-                {me.kycNote && <p>{me.kycNote}</p>}
-                <p className="notice">
-                  KYC mô phỏng · Chỉ dùng giấy tờ và ảnh giả lập. Không tải dữ liệu thật.
-                </p>
-                <label>
-                  Họ tên
-                  <input name="name" defaultValue={me.name} minLength={3} required />
-                </label>
-                <label>
-                  Ngày sinh
-                  <input type="date" name="dob" required />
-                </label>
-                <label>
-                  Số CCCD giả lập
-                  <input name="number" pattern="[0-9]{12}" placeholder="12 chữ số" required />
-                </label>
-                {['Mặt trước', 'Mặt sau', 'Chân dung'].map((k) => (
-                  <label key={k}>
-                    {k}
+            </form>
+          ) : (
+            <>
+              <p className="success">Email, hồ sơ và ví đã xác minh.</p>
+              <details hidden={local && me.localAvailable}>
+                <summary>Yêu cầu đổi ví</summary>
+                <div className="stack compact">
+                  <p>
+                    Hoàn tất nghĩa vụ và rút hết tiền trước khi chuyển sang ví mới.{' '}
+                    {local
+                      ? 'Gửi yêu cầu cấp địa chỉ Hardhat rồi nộp lại KYC.'
+                      : 'Chọn ví mới trong MetaMask, ký và nộp lại KYC.'}{' '}
+                    Tiền cũ không chuyển theo.
+                  </p>
+                  <label className="check">
                     <input
-                      type="file"
-                      name="photo"
-                      accept="image/jpeg,image/png,image/webp"
-                      required
-                    />
+                      type="checkbox"
+                      checked={lost}
+                      onChange={(e) => setLost(e.target.checked)}
+                    />{' '}
+                    Tôi đã mất quyền truy cập ví cũ
                   </label>
-                ))}
-                <button className="btn primary" disabled={busy}>
-                  <FileCheck2 size={18} /> Gửi Admin xét duyệt
-                </button>
-              </form>
-            ) : (
-              <>
-                <p className="success">Email, hồ sơ và ví đã xác minh.</p>
-                <details hidden={local && me.localAvailable}>
-                  <summary>Yêu cầu đổi ví</summary>
-                  <div className="stack compact">
-                    <p>
-                      Hoàn tất nghĩa vụ và rút hết tiền trước khi chuyển sang ví mới.{' '}
-                      {local
-                        ? 'Gửi yêu cầu cấp địa chỉ Hardhat rồi nộp lại KYC.'
-                        : 'Chọn ví mới trong MetaMask, ký và nộp lại KYC.'}{' '}
-                      Tiền cũ không chuyển theo.
-                    </p>
-                    <label className="check">
-                      <input
-                        type="checkbox"
-                        checked={lost}
-                        onChange={(e) => setLost(e.target.checked)}
-                      />{' '}
-                      Tôi đã mất quyền truy cập ví cũ
-                    </label>
-                    <button
-                      disabled={busy}
-                      className="btn light"
-                      onClick={() =>
-                        act(
-                          () =>
-                            local
-                              ? api('local/link', { swap: true, lost })
-                              : linkWallet(null, true, lost),
-                          'Hãy nộp hồ sơ xác minh lại',
-                        )
-                      }
-                    >
-                      {local ? 'Yêu cầu ví Hardhat mới' : 'Ký bằng ví mới'}
-                    </button>
-                  </div>
-                </details>
-              </>
-            )}
-            {me.oldWallets.map((w) => (
-              <button
-                key={w.address}
-                className="btn light"
-                onClick={() =>
-                  act(() => transact(config, w.address, 'withdraw'), 'Đã rút bằng ví cũ')
-                }
-              >
-                Rút với ví cũ {short(w.address)}
-              </button>
-            ))}
-          </section>
-        )}
+                  <button
+                    disabled={busy}
+                    className="btn light"
+                    onClick={() =>
+                      act(
+                        () =>
+                          local
+                            ? api('local/link', { swap: true, lost })
+                            : linkWallet(null, true, lost),
+                        'Hãy nộp hồ sơ xác minh lại',
+                      )
+                    }
+                  >
+                    {local ? 'Yêu cầu ví Hardhat mới' : 'Ký bằng ví mới'}
+                  </button>
+                </div>
+              </details>
+            </>
+          )}
+          {me.oldWallets.map((w) => (
+            <button
+              key={w.address}
+              className="btn light"
+              onClick={() =>
+                act(() => transact(config, w.address, 'withdraw'), 'Đã rút bằng ví cũ')
+              }
+            >
+              Rút với ví cũ {short(w.address)}
+            </button>
+          ))}
+        </section>
       </div>
       <div className="stack">
         <section className="panel stack">

@@ -14,6 +14,7 @@ execFileSync(
     'scripts/policy.test.js',
     'scripts/backup.test.js',
     'scripts/nonce.test.js',
+    'scripts/orders.test.js',
     'scripts/wallet-errors.test.js',
   ],
   {
@@ -216,6 +217,12 @@ async function main() {
   const transfer = await fresh.connect(rpc).sendTransaction({ to: signer(9).address, value: 1n })
   const mined = await transfer.wait()
   const c = new ethers.Contract(config.address, config.abi, await rpc.getSigner(0))
+  const previousHead = await rpc.getBlockNumber()
+  const beforeCalls = await rpc.send('bidora_diagnostics', [])
+  await assert.rejects(rpc.send('eth_call', [{ to: c.target, data: '0xdeadbeef' }, 'latest']))
+  assert.equal((await rpc.send('bidora_diagnostics', [])).unknown, beforeCalls.unknown + 1)
+  assert((await c.count()) > 0n)
+  assert.equal(await rpc.getBlockNumber(), previousHead)
   const local = session()
   const demoEmail = 'local-test@example.org'
   await local('register', { ...credentials, email: demoEmail })
@@ -294,7 +301,11 @@ async function main() {
     assert.deepEqual(await unseal(stored.cipher, password, info.tag), info)
     await user('backup/' + n, undefined, 404)
   }
-  const next = async (n) => admin('advance', { lot: n })
+  const next = async (n) => {
+    const { token, affected } = await admin('advance', { lot: n, preview: true })
+    assert.equal(affected[0].lot, n)
+    return admin('advance', { lot: n, token })
+  }
   const stop = (child, signal = 'SIGTERM') =>
     new Promise((resolve) => {
       child.once('exit', resolve)
@@ -326,8 +337,16 @@ async function main() {
       after.block,
     )
   }
+  const stalePreview = await admin('advance', { lot, preview: true })
   await bid(lot)
+  await admin('advance', { lot, token: stalePreview.token }, 409)
   await user('advance', { lot }, 403)
+  await admin('advance', { lot }, 409)
+  await admin('advance', { lot, token: 'stale' }, 409)
+  await user('samples', {}, 403)
+  const initial = await admin('market?refresh=1')
+  await admin('samples', { run: initial.run, block: -1 }, 409)
+  assert.deepEqual((await admin('samples', { run: initial.run, block: initial.block })).opened, [])
   await next(lot)
   assert(readFileSync(dir + '/outbox', 'utf8').includes('• Mở giá'))
   assert((await user('market?refresh=1')).clock >= Number((await c.lot(lot)).bidEnd))
@@ -410,6 +429,20 @@ async function main() {
   assert.equal((await user('me')).wallet, owner.toLowerCase())
   console.log('PASS OTP verification, reset, change and replay')
   console.log('PASS independent API restart, settlement and penalties after restart')
+  const regen = await admin('market?refresh=1')
+  const { opened } = await admin('samples', { run: regen.run, block: regen.block })
+  assert.equal(opened.length, 9)
+  const afterSamples = await admin('market?refresh=1')
+  assert.deepEqual(
+    (await admin('samples', { run: regen.run, block: afterSamples.block })).opened,
+    [],
+  )
+  const paid = afterSamples.events.find((e) => e.type === 'Paid' && +e.id === final)
+  assert.equal(paid.value, String(ethers.parseEther('1.8')))
+  assert.equal(paid.gas, String((await rpc.getTransactionReceipt(paid.hash)).fee))
+  assert.equal(afterSamples.lots.find((l) => l.lot === final).resolution, '6')
+  assert.equal((await admin('seller/' + final)).completed, 1)
+  console.log('PASS time preview, sample regeneration, receipt gas and partial sale')
   const a1 = await approve(await user('listings', form))
   const a2 = await approve(await user('listings', form))
   await bid(a1)

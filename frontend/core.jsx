@@ -1,3 +1,4 @@
+import { outcome } from '../shared/orders.js'
 import React, { useContext, createContext } from 'react'
 import {
   BrowserProvider,
@@ -46,7 +47,11 @@ export const phases = [
   'Đang phân xử',
   'Chờ trả hàng',
   'Đang trả hàng',
-  'Đã hoàn tất',
+  'Giao dịch thành công',
+  'Hoàn một phần',
+  'Hoàn tiền · Không gửi hàng',
+  'Hoàn tiền · Thất lạc',
+  'Hoàn tiền · Tranh chấp',
 ]
 export const phase = (l, t) =>
   l.paused
@@ -54,7 +59,9 @@ export const phase = (l, t) =>
     : l.state === 4
       ? 8
       : l.stage
-        ? 8 + l.stage
+        ? l.stage === 7
+          ? outcome(l)
+          : 8 + l.stage
         : l.state === 2
           ? 5
           : l.state === 3
@@ -89,7 +96,9 @@ export function Clock({ l }) {
       {end > now
         ? countdown(end - now)
         : l.stage === 7
-          ? 'Đã phân bổ'
+          ? BigInt(l.refund) > 0n
+            ? 'Đã ghi có'
+            : 'Đã giải ngân'
           : l.stage
             ? 'Chờ xử lý'
             : 'Đã hết giờ'}

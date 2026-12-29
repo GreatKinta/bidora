@@ -1217,3 +1217,90 @@ summary {
     padding: 10px 3px;
   }
 }
+
+.phase.p16 {
+  background: #fff2cb;
+  color: #855400;
+}
+.phase.p17,
+.phase.p18,
+.phase.p19 {
+  background: #ffebe5;
+  color: #992c12;
+  white-space: normal;
+}
+.adminStats,
+.receiptGrid {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(min(165px, 100%), 1fr));
+  overflow-wrap: anywhere;
+}
+.receipt {
+  overflow-wrap: anywhere;
+}
+.receiptGrid > div,
+.receipt .timeline > div {
+  display: grid;
+  gap: 5px;
+  justify-items: start;
+  min-width: 0;
+}
+.receiptGrid {
+  padding: 16px;
+  background: #f6f7f9;
+  border-radius: 14px;
+}
+.countBadge {
+  margin-left: 6px;
+  border-radius: 20px;
+  background: #eff1f4;
+  color: #384359;
+  font-weight: 700;
+  padding: 2px 7px;
+  font-size: 12px;
+}
+.pendingCount {
+  background: #ffdcc7;
+  color: #992c12;
+}
+.demoTools {
+  gap: 15px;
+  flex-wrap: wrap;
+}
+.impactList {
+  overflow: auto;
+  max-height: 36vh;
+}
+.impactList > div {
+  padding: 12px 0;
+  border-bottom: 1px solid #ddd;
+}
+.receipt .printHash {
+  display: none;
+}
+@media print {
+  body:has(.receipt) :is(header, footer, button),
+  body:has(.receipt) *:not(:has(.receipt), .receipt, .receipt *) {
+    display: none !important;
+  }
+  body:has(.receipt) *:has(.receipt),
+  .receipt,
+  .receipt .timeline {
+    display: block !important;
+    width: 100%;
+    margin: 0;
+    max-width: none;
+  }
+  .receipt .timeline > div,
+  .receiptGrid {
+    break-inside: avoid;
+  }
+  .receipt .printHash {
+    display: block;
+    overflow-wrap: anywhere;
+  }
+  .receipt > * {
+    margin-bottom: 12px;
+  }
+}

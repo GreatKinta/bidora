@@ -1,3 +1,4 @@
+import { sold } from '../shared/orders.js'
 import { z } from 'zod'
 import { ZeroHash, id, parseEther } from 'ethers'
 import { photo } from './access.js'
@@ -94,9 +95,7 @@ export function operations({ db, app, fail, auth, getMarket, sync }) {
     const market = await getMarket()
     const sellerAddresses = await accountAddresses(db, row.seller)
     const completed = market.lots.filter(
-      (l) =>
-        walletOf(sellerAddresses, l.seller.wallet) &&
-        (l.stage === 7 || (l.legacy && l.state === 2)),
+      (l) => walletOf(sellerAddresses, l.seller.wallet) && sold(l),
     ).length
     res.json({ score: row.seller.reputation, completed, ratings })
   })
@@ -121,7 +120,7 @@ export function operations({ db, app, fail, auth, getMarket, sync }) {
             where: { userId: who.id, kind: { in: ['ABSENT', 'DEFAULT', 'NO_RETURN'] } },
           }),
           completed: (await getMarket()).lots.filter(
-            (a) => walletOf(addresses, a.winner) && a.stage === 7 && a.refund === '0',
+            (a) => walletOf(addresses, a.winner) && sold(a),
           ).length,
           until: who.buyUntil,
         }

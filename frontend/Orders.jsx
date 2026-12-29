@@ -74,7 +74,10 @@ export function Inbox() {
               <small>
                 {item.appeal
                   ? 'Khiếu nại đánh giá'
-                  : labels[item.last?.kind] || 'Chi tiết giao dịch'}{' '}
+                  : l.stage === 7 &&
+                      !['report', 'compensated', 'dismiss', 'rate'].includes(item.last?.kind)
+                    ? 'Đã phân bổ tiền'
+                    : labels[item.last?.kind] || 'Chi tiết giao dịch'}{' '}
                 {l.due > 0 && (now >= l.due ? ' · Cần xử lý' : ' · ' + date(l.due))}
               </small>
             </span>
@@ -110,7 +113,7 @@ export function Reputation({ l }) {
               ' lượt'
             : 'Chưa có đánh giá'}
         </b>
-        <small>{d.completed ? d.completed + ' đơn hoàn tất' : 'Người bán mới'}</small>
+        <small>{d.completed ? d.completed + ' đơn bán thành công' : 'Chưa bán thành công'}</small>
       </div>
       {count > 0 && (
         <details>
@@ -291,7 +294,7 @@ export function Order({ l }) {
         </p>
       )}
       {s === 7 && (
-        <div className="success">
+        <div className={BigInt(l.refund) ? 'notice' : 'success'}>
           Hoàn {asEth(l.refund)} ETH · Phí {eth(net / 50n)} ETH · Người bán {eth(net - net / 50n)}{' '}
           ETH
         </div>

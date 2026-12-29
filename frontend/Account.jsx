@@ -6,6 +6,7 @@ import { Card } from './Market'
 import { Inbox } from './Orders'
 import { Security, Violations } from './Security'
 import { transact } from './core'
+import { totals } from '../shared/orders.js'
 import { History } from './Detail'
 const labels = {
   OPEN: 'Đã mở phiên',
@@ -92,7 +93,7 @@ function Row({ row }) {
   )
 }
 export function Account() {
-  const { me, local, link, go, act, tx, lots, events, busy, penalties } = useApp()
+  const { me, local, link, go, act, tx, lots, events, busy, block, penalties, fees } = useApp()
   const { config, param, now } = useApp()
   const [tab, set] = useState(
     param === 'security' ? 'Xác minh & bảo mật' : param === 'orders' ? 'Đơn hàng' : '',
@@ -103,8 +104,22 @@ export function Account() {
   )
   const rows =
     me.admin && !tab ? me.rows.filter((r) => ['PENDING', 'RELIST'].includes(r.status)) : me.rows
+  const stats = totals(lots)
+  const counts = {
+    'Duyệt sản phẩm': me.rows.filter((r) => ['PENDING', 'RELIST'].includes(r.status)).length,
+    'Duyệt KYC': me.people.filter((p) => p.kyc === 'PENDING').length,
+  }
   const tabs = me.admin
-    ? ['Chờ duyệt', 'Hồ sơ', 'Người dùng', 'Đơn hàng', 'Xác minh & bảo mật', 'Uy tín', 'Giao dịch']
+    ? [
+        'Duyệt sản phẩm',
+        'Duyệt KYC',
+        'Hồ sơ',
+        'Người dùng',
+        'Đơn hàng',
+        'Uy tín',
+        'Giao dịch',
+        'Bảo mật',
+      ]
     : ['Sản phẩm của tôi', 'Đã đặt giá', 'Đơn hàng', 'Xác minh & bảo mật', 'Uy tín', 'Giao dịch']
   return (
     <section className="stack">
@@ -171,36 +186,79 @@ export function Account() {
         </button>
       )}
       {me.admin && (
-        <div className="panel between">
-          {[
-            ['Người dùng', me.people.filter((u) => !u.admin).length],
-            ['Chờ duyệt', me.rows.filter((r) => ['PENDING', 'RELIST'].includes(r.status)).length],
-            ['Đang diễn ra', lots.filter((l) => l.state < 2).length],
-            ['Đã bán', lots.filter((l) => l.stage === 7 || (l.legacy && l.state === 2)).length],
-            ['Tổng tiền phạt', eth(penalties) + ' ETH'],
-          ].map(([label, n]) => (
-            <div key={label}>
-              <small>{label}</small>
-              <h3>{n}</h3>
+        <>
+          <div className="panel adminStats">
+            {[
+              ['Người dùng', me.people.filter((u) => !u.admin).length],
+              ['Chờ duyệt', Object.values(counts).reduce((a, b) => a + b, 0)],
+              [
+                'Đang diễn ra',
+                lots.filter((l) => !l.paused && l.state < 2 && now < l.payEnd).length,
+              ],
+              ['Đã bán', stats.sales],
+              ['Hoàn toàn bộ', stats.full],
+              ['Hoàn một phần', stats.partial],
+              ['Giá trị bán sau hoàn', eth(stats.volume) + ' ETH'],
+              ['Đã hoàn cho khách', eth(stats.refunds) + ' ETH'],
+              ['Đang giữ hộ', eth(stats.held) + ' ETH'],
+              ['Doanh thu phí sàn', eth(fees) + ' ETH'],
+              ['Tổng tiền phạt', eth(penalties) + ' ETH'],
+            ].map(([label, n]) => (
+              <div key={label}>
+                <small>{label}</small>
+                <h3>{n}</h3>
+              </div>
+            ))}
+          </div>
+          <div className="between panel demoTools">
+            <div>
+              <b>Phiên mẫu Hardhat</b>
+              <p>Chỉ bổ sung mẫu đã kết thúc. Giữ nguyên lịch sử và các phiên đang chạy.</p>
             </div>
-          ))}
-        </div>
+            <button
+              className="btn dark"
+              disabled={busy}
+              onClick={() => {
+                if (
+                  confirm(
+                    'Dùng ví Admin cục bộ mở tối đa 9 phiên thử nghiệm mới? Không đặt lại dữ liệu hoặc thời gian.',
+                  )
+                )
+                  act(async () => {
+                    const result = await api('samples', { run: config.run, block })
+                    if (!result.opened.length)
+                      throw Error('Các mẫu đã có phiên hoặc đơn đang hoạt động.')
+                    set('Hồ sơ')
+                  }, 'Đã mở phiên mẫu mới trên Hardhat.')
+              }}
+            >
+              Tạo lại phiên mẫu
+            </button>
+          </div>
+        </>
       )}
       <div className="chips accountChips">
         {tabs.map((t, i) => (
           <button
             key={t}
-            className={t === (tab || tabs[0]) ? 'active' : ''}
+            className={
+              t === (me.admin && tab === 'Xác minh & bảo mật' ? 'Duyệt KYC' : tab || tabs[0])
+                ? 'active'
+                : ''
+            }
             onClick={() => set(i ? t : '')}
           >
             {t}
+            {me.admin && counts[t] !== undefined && (
+              <span className={'countBadge ' + (counts[t] ? 'pendingCount' : '')}>{counts[t]}</span>
+            )}
           </button>
         ))}
       </div>
       {tab === 'Đơn hàng' ? (
         <Inbox />
-      ) : tab === 'Xác minh & bảo mật' ? (
-        <Security />
+      ) : ['Xác minh & bảo mật', 'Duyệt KYC', 'Bảo mật'].includes(tab) ? (
+        <Security passwordOnly={tab === 'Bảo mật'} />
       ) : tab === 'Uy tín' ? (
         <Violations />
       ) : tab === 'Giao dịch' ? (
@@ -242,7 +300,14 @@ export function Account() {
           ))}
         </div>
       ) : (
-        <Empty>Chưa có hồ sơ.</Empty>
+        <Empty>
+          {me.admin && !tab ? 'Không có sản phẩm chờ duyệt.' : 'Chưa có hồ sơ.'}
+          {me.admin && !tab && counts['Duyệt KYC'] > 0 && (
+            <button className="link" onClick={() => set('Duyệt KYC')}>
+              Mở {counts['Duyệt KYC']} hồ sơ KYC →
+            </button>
+          )}
+        </Empty>
       )}
     </section>
   )

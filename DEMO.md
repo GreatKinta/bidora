@@ -82,7 +82,7 @@ Với từng tài khoản mới:
 4. Trong **Xác minh & bảo mật**, điền họ tên, ngày sinh và số CCCD mô phỏng 12 chữ số khác nhau cho từng người. Chọn 3 ảnh thử nghiệm, có thể dùng ảnh trong `frontend/public/lots` dưới 1,3 MB. Bấm **Gửi Admin xét duyệt**. Chỉ dùng dữ liệu giả.
 5. Dùng biểu tượng đăng xuất ở góc phải, đổi ví, rồi đăng ký vai tiếp theo. Khi quay lại vai đã tạo, dùng **Đăng nhập**, không đăng ký lại.
 
-6. Đăng nhập Admin, mở **Quản trị → Xác minh & bảo mật**. Kiểm tra và duyệt từng hồ sơ. Người dùng cần hoàn tất bước này trước khi đăng bán hoặc tham gia phiên V2.
+6. Đăng nhập Admin, mở **Quản trị → Duyệt KYC**. Kiểm tra và duyệt từng hồ sơ. Người dùng cần hoàn tất bước này trước khi đăng bán hoặc tham gia phiên V2.
 
 **Khi đổi vai**, làm theo thứ tự sau. Đăng xuất web → đổi tài khoản MetaMask → đăng nhập web tương ứng → kiểm tra địa chỉ. Nếu MetaMask vẫn đưa địa chỉ cũ cho website, mở quyền kết nối của trang trong tiện ích và cấp quyền cho ví mới. Nhiều tab cùng hồ sơ trình duyệt dùng chung phiên đăng nhập.
 
@@ -91,13 +91,13 @@ Với từng tài khoản mới:
 1. Dùng tài khoản người bán và ví D. Chọn **Đăng bán**. Đặt tên “Laptop demo 01”, chọn danh mục Công nghệ, mô tả tình trạng và chọn ảnh `frontend/public/lots/8.jpg`.
 2. Điền giá khởi điểm **1**, tiền cọc **0.2**, thời lượng **60 / 60 / 60 phút**. Dùng dấu chấm cho số thập phân. Thời lượng dài giúp có thời gian chuyển vai. Có thể tua trên mạng cục bộ.
 3. Bấm **Gửi xét duyệt**. Trong **Đấu giá của tôi → Sản phẩm của tôi**, hồ sơ phải hiện **Chờ duyệt**.
-4. Đổi sang Admin trên cả web và MetaMask. Vào **Quản trị → Chờ duyệt**. Kiểm tra sản phẩm, địa chỉ ví D, giá và cọc. Muốn demo từ chối, nhập lý do, bấm **Từ chối**, sau đó người bán chọn **Sửa và gửi duyệt lại**.
+4. Đổi sang Admin trên cả web và MetaMask. Vào **Quản trị → Duyệt sản phẩm**. Kiểm tra sản phẩm, địa chỉ ví D, giá và cọc. Muốn demo từ chối, nhập lý do, bấm **Từ chối**, sau đó người bán chọn **Sửa và gửi duyệt lại**.
 5. Admin bấm **Duyệt và mở phiên**, ký **Confirm / Xác nhận** trên MetaMask. Vào **Hồ sơ → Xem phiên**. Ghi lại mã phiên thật và sao chép URL để mở lại nhanh khi đổi vai.
 
 ## 5. Bán thành công, giữ tiền và giao hàng
 
 1. Trong phiên vừa tạo, A đặt 1.2 ETH, B đặt 1.5 ETH, C đặt 1.8 ETH. Từng người nhập mật khẩu sao lưu riêng từ 10 ký tự, bấm **Lưu tệp mở giá**, giữ riêng JSON rồi bấm **Cam kết và cọc**. Xác nhận 0.2 ETH trong MetaMask. Kiểm tra đã ghi 3 cam kết.
-2. Admin chọn **Demo · Tua tới mốc tiếp theo** một lần. Thao tác này làm thời gian **toàn mạng** thay đổi. Kiểm tra Mailpit có nhắc mở giá. Nếu dùng phiên kéo dài trên 1 giờ, có thể quan sát cả nhắc trước hạn 1 giờ và 15 phút bằng cách chờ đồng hồ chạy bình thường.
+2. Admin chọn **Demo · Tua tới mốc tiếp theo** để xem trước những phiên bị ảnh hưởng trên **toàn mạng**. Bấm **Giữ nguyên** để hủy, hoặc **Xác nhận tua** sau khi kiểm tra. Nếu có khối mới, hãy xem lại danh sách. Kiểm tra Mailpit có nhắc mở giá. Nếu dùng phiên kéo dài trên 1 giờ, có thể quan sát cả nhắc trước hạn 1 giờ và 15 phút bằng cách chờ đồng hồ chạy bình thường.
 3. A và B nạp đúng JSON. C dùng mật khẩu và **Khôi phục từ bản sao lưu**. Mỗi người chọn **Xác nhận mở giá** rồi ký. Kiểm tra màn hình đã mở 3/3. Không tua trước khi xong.
 4. Admin tua lần hai và chọn **Chốt kết quả**. C kiểm tra email thanh toán, nhập người nhận, số điện thoại và địa chỉ giả, thanh toán thêm 1.6 ETH. Hợp đồng giữ 1.8 ETH. A và B **Nhận lại cọc** rồi rút từ trang tài khoản.
 5. D mở **Đơn hàng**, vào đúng phiên, chọn **Gửi mã vận đơn**. Nhập hãng, mã minh họa và địa chỉ nhận trả hàng. Admin chọn **Xác nhận bàn giao**, sau đó **Xác nhận giao thành công**. Mỗi thao tác cần nhập nội dung xác nhận.
@@ -134,3 +134,9 @@ Mỗi nhánh dưới đây dùng một phiên độc lập. Tạo phiên sau khi
 | RPC không kết nối | Kiểm tra Docker Desktop và `docker compose ps`. Không đặt lại mạng khi đang có phiên cần giữ. |
 
 **Giới hạn cần trình bày:** Cam kết ràng buộc giá với ví và phiên. Người vi phạm mất cọc. Cơ chế này không chứng minh mỗi cá nhân chỉ có một ví và không loại bỏ mọi thỏa thuận ngoài hệ thống.
+
+## Demo lại sau khi hết phiên
+
+1. Vào **Quản trị → Tạo lại phiên mẫu**. Xác nhận để mở tối đa 9 phiên mới bằng ví Admin Hardhat cục bộ. Các phiên còn hoạt động và đơn chưa kết thúc vẫn được giữ nguyên.
+2. Mở một đơn V2 đã thanh toán, xem **Biên lai** và **Dòng thời gian**. Bấm mã giao dịch để sao chép hoặc **In / Lưu PDF** để lưu bản đối soát.
+3. Với đơn giá 3 ETH có cọc 0.2 ETH, người thắng nộp thêm 2.8 ETH. Nếu sau 72 giờ người bán chưa nhập vận đơn và không có tranh chấp, kiểm tra khoản hoàn 3 ETH, phí 0 ETH và tiền người bán 0 ETH. Sau khi người mua rút, tải lại để thấy số khối rút. Gas được tính riêng.

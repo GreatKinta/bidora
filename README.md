@@ -57,7 +57,15 @@ Quỹ nhận toàn bộ cọc vi phạm. Với đơn đã thanh toán, hợp đ�
 
 Mặc định `MAIL_MODE=demo` chuyển thư tới [Mailpit](http://127.0.0.1:8025), hộp thư chung không có mật khẩu trên máy demo. Để gửi thư thật, sao chép `.env.example` thành `.env`, cấu hình SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM và đặt `MAIL_MODE=smtp`. Chỉ dùng địa chỉ được phép nhận thư. Chạy lại `docker compose up -d --wait`. Không đưa tệp .env vào Git.
 
-Dịch vụ nền xử lý mốc đến hạn và gửi nhắc mở giá, thanh toán khi bắt đầu, trước hạn 1 giờ và 15 phút. Bỏ qua mốc đã qua, gộp mốc trùng trên phiên ngắn. OTP tính bằng giờ thật. Hạn đấu giá và giao hàng tính bằng giờ Hardhat. **Nút tua tác động toàn mạng**. Lệnh `docker compose exec -T app npm run next -- 10` chuyển đến mốc của phiên 10. Thay số bằng mã phiên thực tế. Cần giữ dịch vụ app và chain hoạt động để tự xử lý hoặc chờ đồng bộ sau khi mở lại.
+Dịch vụ nền xử lý mốc đến hạn và gửi nhắc mở giá, thanh toán khi bắt đầu, trước hạn 1 giờ và 15 phút. Bỏ qua mốc đã qua, gộp mốc trùng trên phiên ngắn. OTP tính bằng giờ thật. Hạn đấu giá và giao hàng tính bằng giờ Hardhat. **Nút tua tác động toàn mạng**. Lệnh `docker compose exec -T app npm run next -- 10` chỉ liệt kê các phiên bị ảnh hưởng khi tua tới mốc của phiên 10. Admin cần xác nhận trên giao diện. Thay số bằng mã phiên thực tế. Cần giữ dịch vụ app và chain hoạt động để tự xử lý hoặc chờ đồng bộ sau khi mở lại.
+
+## Theo dõi phiên và đối soát
+
+Admin xem riêng **Duyệt sản phẩm** và **Duyệt KYC**. Mỗi mục hiển thị số yêu cầu đang chờ. **Tạo lại phiên mẫu** dùng ví Admin có sẵn trên Hardhat qua máy chủ, kể cả khi giao diện chọn MetaMask. Hệ thống chỉ bổ sung mẫu V2 chưa có phiên hoặc đơn đang xử lý, giữ nguyên các phiên cũ, số dư và đồng hồ.
+
+Một đơn hoàn toàn bộ không được tính là đã bán. Đơn hoàn một phần tính một lần với giá trị còn lại. **Doanh thu phí sàn** ghi nhận phần phí đã phân bổ. Tiền phạt và tiền giữ hộ được theo dõi riêng. Biên lai đơn V2 dùng giao dịch đã ghi vào khối, gộp các sự kiện cùng mã giao dịch để tránh cộng gas nhiều lần. Lần rút đầu tiên sau khi ghi có có thể gộp tiền của nhiều đơn. Gas hiển thị chỉ gồm giao dịch của người thắng trong dòng thời gian, không gồm giao dịch thất bại hoặc hoạt động khác của ví.
+
+RPC cục bộ `bidora_diagnostics` trả các bộ đếm từ lúc khởi động. Với `eth_call` ở khối mới nhất, `unknown` là mã hàm không được hỗ trợ trên hợp đồng đã nhận diện, `stack` là lỗi tràn ngăn xếp, `repeated` là lần lặp mô phỏng khởi tạo đã lỗi tràn ngăn xếp trong cùng khối, `reverted` là các lỗi gọi còn lại. Xem `docker compose logs chain` để tra mã hàm. Yêu cầu lỗi vẫn trả lỗi cho bên gọi. Bộ đếm không xác định ứng dụng nào đã gửi yêu cầu.
 
 ## Kiểm thử
 

@@ -4,6 +4,8 @@ import { hexlify, randomBytes, parseEther } from 'ethers'
 import { Contract, BrowserProvider } from 'ethers'
 import { Order, Purchase, Reputation } from './Orders'
 import { seal, unseal } from './backup'
+import Receipt from './Receipt'
+import Advance from './Advance'
 import WalletAccess from './WalletAccess'
 import {
   useApp,
@@ -238,18 +240,7 @@ function Bid({ l, logs }) {
     return (
       <>
         <p className="notice">Tạm dừng đến {date(l.paused + 172800)} để kiểm duyệt.</p>
-        {me.admin && (
-          <button
-            className="btn light"
-            disabled={busy}
-            onClick={() => {
-              if (confirm('Tua toàn bộ mạng đến hạn kiểm duyệt?'))
-                act(() => api('advance', { lot: l.lot }), 'Đã xử lý hạn kiểm duyệt')
-            }}
-          >
-            Demo · Tua tới hạn kiểm duyệt
-          </button>
-        )}
+        {me.admin && <Advance l={l} />}
       </>
     )
   if (p === 8) return <p className="notice">Đã hủy. Tiền cọc được hoàn vào số dư có thể rút.</p>
@@ -437,18 +428,7 @@ function Bid({ l, logs }) {
           Rút {eth(me.balance)} ETH về ví
         </button>
       )}
-      {me.admin && ((p < 5 && now < l.payEnd) || l.due > now) && (
-        <button
-          className="btn light"
-          disabled={busy}
-          onClick={() => {
-            if (confirm('Tua thời gian của TOÀN mạng Hardhat? Các phiên khác cũng có thể hết hạn.'))
-              act(() => api('advance', { lot: l.lot }), 'Đã tua thời gian mạng cục bộ')
-          }}
-        >
-          Demo · Tua tới mốc tiếp theo
-        </button>
-      )}
+      {me.admin && ((p < 5 && now < l.payEnd) || l.due > now) && <Advance l={l} />}
     </>
   )
 }
@@ -468,6 +448,7 @@ export function Detail() {
         <div className="stack">
           <img className="bigphoto" src={l.image} alt={l.title} />
           <Reputation l={l} />
+          {l.stage > 0 && <Receipt l={l} />}
           <div className="panel stack">
             <h3>Thông tin sản phẩm</h3>
             <p>{l.description}</p>

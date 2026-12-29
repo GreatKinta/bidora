@@ -22,6 +22,7 @@ module.exports = function persistentChain(dir) {
   const save = db.prepare('INSERT INTO journal(entry) VALUES (?)')
   extendProvider(async (provider) => {
     const rpc = (method, params = []) => provider.request({ method, params })
+    const checks=require('./call-check.cjs')(rpc)
     const head = () => rpc('eth_getBlockByNumber', ['latest', false])
     let tip = await head()
     let offset = 0
@@ -43,6 +44,7 @@ module.exports = function persistentChain(dir) {
           tip.stateRoot !== e.stateRoot || tip.receiptsRoot !== e.receiptsRoot ||
           tip.transactions[0] !== e.hash)
         throw Error('Bidora: replay mismatch at journal row ' + id + '. Preserve the volume.')
+      await checks.observe(e.hash)
       offset = e.offset
     }
     // Restore virtual time, including elapsed real time while Docker was stopped.
@@ -54,6 +56,8 @@ module.exports = function persistentChain(dir) {
     async function execute({ method, params = [] }) {
       if (broken) throw Error('Bidora: journal unavailable. Restart the chain.')
       if (method === 'bidora_status') return { run, block: Number(tip.number) }
+      if(method==='eth_call')return checks.call(params,tip.hash)
+      if(method==='bidora_diagnostics')return {...checks.counts}
       const mine = method === 'evm_mine'
       const balance = method === 'hardhat_setBalance'
       if (!mine && !balance && !['eth_sendTransaction', 'eth_sendRawTransaction'].includes(method)) {
@@ -64,6 +68,7 @@ module.exports = function persistentChain(dir) {
           throw Object.assign(Error('Unsupported mutation on persistent demo network'), { code: -32601 })
         return rpc(method, params)
       }
+      checks.clear()
       let result, failure
       try {
         result = await rpc(method, params)
@@ -86,6 +91,7 @@ module.exports = function persistentChain(dir) {
               offset: Number(await rpc('evm_increaseTime', [0])),
             }))
             tip = block
+            await checks.observe(block.transactions[0])
           } else if (!failure) throw Error('Transaction did not mine')
         }
       } catch (err) {
