@@ -341,7 +341,23 @@ export async function renewSamples(db, market, fail) {
   }
 }
 
-// Cache immutable mined transaction facts, never calldata or reveal secrets.
+// Return only public hashes. Never cache calldata, proofs or the reveal salt.
+function bidHashes(tx) {
+  if (tx.to?.toLowerCase() !== chain.target.toLowerCase()) return {}
+  const method = chain.interface.getFunction(tx.data.slice(0, 10))?.name
+  if (!['commit', 'updateBid', 'reveal'].includes(method)) return {}
+  const args = chain.interface.decodeFunctionData(method, tx.data)
+  if (method !== 'reveal') return { commitmentHash: args.digest }
+  return {
+    revealedHash: keccak256(
+      AbiCoder.defaultAbiCoder().encode(
+        ['uint256', 'address', 'uint256', 'address', 'uint256', 'bytes32'],
+        [tx.chainId, tx.to, args.id, tx.from, args.price, args.salt],
+      ),
+    ),
+  }
+}
+
 const facts = new Map()
 async function fact(e) {
   const key = e.blockHash + ':' + e.transactionHash
@@ -355,6 +371,8 @@ async function fact(e) {
       throw Error('Receipt mismatch')
     if (facts.size >= 4096) facts.delete(facts.keys().next().value)
     facts.set(key, {
+      blockHash: block.hash,
+      ...bidHashes(tx),
       stamp: block.timestamp,
       signer: tx.from,
       gas: String(receipt.fee),

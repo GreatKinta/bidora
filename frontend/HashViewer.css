@@ -1,0 +1,21 @@
+.hashViewer {
+  min-width: 0;
+  padding: clamp(12px, 3vw, 24px);
+  background: #f6f8fb;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.hashViewer label, .hashViewer select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+.hashViewer select { margin-top: 6px; text-overflow: ellipsis; }
+.hashField { background: white; border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+.hashField > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; font-size: 14px; }
+.hashField code { display: block; margin-top: 6px; overflow-wrap: anywhere; color: #183755; font: 15px/1.6 Consolas, monospace; user-select: all; }
+.hashViewer summary { cursor: pointer; font-weight: 650; }
+.hashViewer details > :not(summary) { margin-top: 12px; }
