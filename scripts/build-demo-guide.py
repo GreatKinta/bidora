@@ -17,7 +17,10 @@ for name in ['Normal', 'Title', 'Subtitle', 'Heading 1', 'Heading 2']:
 doc.styles['Normal'].font.size = Pt(11)
 doc.styles['Normal'].paragraph_format.space_after = Pt(7)
 doc.styles['Normal'].paragraph_format.line_spacing = 1.12
-doc.styles['Title'].font.size = Pt(25)
+for name in ['Heading 1','Heading 2']:
+    doc.styles[name].paragraph_format.space_before = Pt(8)
+    doc.styles[name].paragraph_format.space_after = Pt(5)
+doc.styles['Title'].font.size = Pt(23)
 doc.styles['Heading 1'].font.size = Pt(19)
 doc.styles['Heading 2'].font.size = Pt(13)
 sec.header.paragraphs[0].text = 'BIDORA  /  HƯỚNG DẪN THUYẾT TRÌNH VÀ THAO TÁC'
@@ -27,82 +30,146 @@ foot.text = 'Bidora • Ethereum Hardhat • Trang '
 field = OxmlElement('w:fldSimple'); field.set(qn('w:instr'), 'PAGE'); foot._p.append(field)
 
 pages = [
-('Demo năm tính năng blockchain trong Bidora', [
-('p', 'Kịch bản thực hành khoảng 15–20 phút dành cho sinh viên thuyết trình với giảng viên. Tài liệu hướng dẫn trên phiên bản VNĐ hiện tại, dùng PIN và ví nội bộ. Các bước bên dưới là kịch bản để bạn thao tác, chưa phải biên bản đã chạy các phiên minh họa.'),
-('h', 'Chuẩn bị trước buổi trình bày'),
-('n', 'Mở http://127.0.0.1:3080. Chuẩn bị ba hồ sơ trình duyệt độc lập cho Admin, người bán và người mua A. Thêm hồ sơ thứ tư cho người mua B nếu muốn so sánh hai giá. Hai tab thông thường cùng hồ sơ dùng chung phiên đăng nhập.'),
-('n', 'Admin dùng admin@bidora.local, người bán mẫu dùng seller@bidora.local. Dùng mật khẩu hiện tại của tài khoản. Tai-khoan-demo.cmd chỉ hiển thị mật khẩu khởi tạo, không bảo đảm còn đúng nếu đã đổi. Không trình chiếu khóa ví hay mật khẩu.'),
-('n', 'Chuẩn bị tài khoản người mua đã xác minh email, hồ sơ CCCD mô phỏng được duyệt, có ví và PIN 6 số. Dùng số CCCD giả cho đồ án. Kiểm tra người bán còn quyền bán.'),
-('n', 'Người mua A cần ít nhất 25 triệu VNĐ mô phỏng, người mua B cần ít nhất 2 triệu để đặt cọc. Kiểm tra Quản lý ví trước buổi demo. Khi bật SePay, chỉ dùng giao dịch nạp đã ghi nhận, không áp dụng hướng dẫn nạp ngân hàng mô phỏng cũ.'),
-('n', 'Người bán tạo hai hồ sơ DEMO A và DEMO B. Mỗi hồ sơ đặt giá khởi điểm 10.000.000, cọc 2.000.000, các giai đoạn 10 phút. Admin duyệt mở phiên và ghi lại mã thực tế. DEMO A dùng cho bán thành công, DEMO B dùng để mất cọc.'),
-('p', 'Trước mỗi lần tua, Admin kiểm tra đúng mã phiên trong hộp xác nhận. Tua sẽ làm hết hạn giai đoạn của phiên đã chọn. Chỉ tua sang chốt sau khi người cần mở giá đã mở thành công.'),
-('h', 'Lời mở đầu'),
-('q', '“Em trình bày năm ứng dụng blockchain gồm đấu giá kín, xử lý cọc, giữ tiền trung gian, phân bổ phí và truy xuất lịch sử. Người dùng thao tác bằng VNĐ mô phỏng, còn hợp đồng Solidity thực thi quy tắc trên Hardhat. Backend ký giao dịch bằng ví nội bộ sau khi xác thực PIN.”'),
+('Hướng dẫn demo blockchain trong Bidora', [
+('p','Trong 17 phút, hãy dẫn người xem từ thao tác trên web đến quy tắc trong Solidity, rồi kiểm tra kết quả trực tiếp trên Hardhat. Dùng phiên #008 để xem lại hoặc tạo hai phiên thử để thao tác trực tiếp.'),
+('h','Chuẩn bị ba cửa sổ trước giờ trình bày'),
+('n','Mở http://127.0.0.1:3080/#lot/8 để xem phiên đã hoàn tất. Nếu thao tác trực tiếp, dùng các hồ sơ trình duyệt riêng cho Admin, người bán và từng người mua. Hai tab cùng hồ sơ dùng chung phiên đăng nhập.'),
+('n','Mở thư mục Bidora trong VS Code. Nhấn Ctrl + P, gõ Bidora.sol:125 rồi Enter. Khi đã mở tệp, nhấn Ctrl + G để nhảy đến dòng khác. Các tệp Solidity nằm trong blockchain/contracts, các tệp JSX nằm trong frontend.'),
+('n','Nhấn Ctrl + J và chọn PowerShell trong thư mục có compose.yaml. Chạy lần lượt hai lệnh bên dưới. Kiểm tra app và chain đang chạy. Nhấn Ctrl + C để dừng xem log trước khi nhập lệnh khác.'),
+('c','docker compose ps\ndocker compose logs -f --tail 20 chain'),
+('p','Log có thể chứa nhiều truy vấn nền. Khi cần chứng minh số tiền của một giao dịch, dùng lệnh đọc biên lai ở trang 8.'),
+('h','Thiết lập phiên thực hành'),
+('p','Admin dùng admin@bidora.local, người bán mẫu dùng seller@bidora.local. Chuẩn bị tài khoản đã xác minh, có PIN và đủ quyền. Người mua A cần ít nhất 20 triệu, B cần 1 triệu và C cần 1 triệu VNĐ mô phỏng. Dùng số dư sẵn có.'),
+('p','Tạo phiên A bán thành công và phiên B thử phạt. Mỗi phiên khởi điểm 10 triệu, cọc 1 triệu, đặt 30 phút cho mỗi giai đoạn. Mở phiên B khi bắt đầu phần phạt. Chỉ tua đúng mã thử nghiệm vì thao tác có thể làm mất cọc.'),
+('h','Lời mở đầu'),
+('q','“Em sẽ cho thấy một mức giá được giữ kín ra sao, tiền đi đâu sau khi chốt và cách kiểm tra con số trên biên lai bằng chính giao dịch mà Hardhat đã ghi nhận.”'),
 ]),
-('1 Đấu giá kín và cập nhật giá', [
-('p', 'Dùng DEMO A. Mục tiêu là chứng minh giá được giữ kín trong giai đoạn nhận giá và chỉ cam kết cuối cùng có hiệu lực. Thời lượng dự kiến 4 phút.'),
-('n', 'Người mua A mở DEMO A trong Sàn đấu giá. Nhập 18.000.000 VNĐ, tạo mật khẩu sao lưu riêng rồi xác nhận PIN để cam kết và cọc 2.000.000. Ghi số dư trước và sau giao dịch. Nếu ban đầu có 30 triệu thì sau cọc còn 28 triệu, chưa tính các giao dịch khác.'),
-('n', 'A chọn cập nhật giá kín thành 20.000.000 và xác nhận. Kiểm tra cọc vẫn chỉ là 2.000.000. Bản sao mở giá mới được lưu mã hóa theo luồng ứng dụng. Có thể tải JSON tự nguyện làm bản dự phòng.'),
-('n', 'Nếu có B, B đặt 19.000.000 và cọc 2.000.000. Trong giai đoạn nhận giá, mở Lịch sử trên blockchain để chỉ ra sự kiện cam kết và cập nhật. Không hiển thị mật khẩu sao lưu, salt hoặc nội dung bản mở giá trước hạn.'),
-('n', 'Admin bấm Demo · Tua tới mốc tiếp theo, kiểm tra đúng DEMO A rồi Xác nhận tua để vào giai đoạn mở giá. A mở bằng bản sao lưu mới nhất và mật khẩu. Nếu B tham gia, B cũng mở giá.'),
-('n', 'Admin tua đến hết mở giá rồi bấm Chốt kết quả nếu cần. Kiểm tra A thắng 20.000.000. Ghi mã giao dịch và số khối của thao tác mở giá và chốt.'),
-('h', 'Kết quả cần chỉ trên màn hình'),
-('p', 'Trước mở giá có cam kết và lịch sử cập nhật. Sau mở giá xuất hiện mức giá công khai. A thắng với giá 20 triệu. Cập nhật không thu thêm cọc. Nếu bằng giá, hệ thống ưu tiên cam kết có hiệu lực được xác nhận trước, không lấy thời điểm đặt lần đầu làm ưu tiên cố định.'),
-('h', 'Lời thuyết trình'),
-('q', '“Trình duyệt băm mã mạng, địa chỉ hợp đồng, mã phiên, ví, giá và salt ngẫu nhiên. Hợp đồng lưu cam kết này. Khi mở, hợp đồng tính lại mã băm và chỉ chấp nhận dữ liệu trùng với cam kết cuối. Điều này hạn chế việc nhìn giá đối thủ để bám giá, còn thông đồng ngoài hệ thống vẫn có thể xảy ra.”'),
-('p', 'Không thử mở giá sai bằng bản sao duy nhất đang có. Có thể giải thích quy tắc kiểm tra từ hợp đồng thay vì làm mất khả năng mở giá của phiên chính.'),
+('Từ nút xác nhận đến hợp đồng thông minh', [
+('p','Dành 2 phút giới thiệu đường đi của một giao dịch. Dùng bảng này để mở sẵn các tệp trước buổi demo. Dòng trên máy theo bản đang làm việc. Cột GitHub theo mã nguồn tại commit 78bb7de. Nếu dòng thay đổi, nhấn Ctrl + F tìm cụm từ ở cột cuối.'),
+('table',[['Tệp và thao tác','Máy / GitHub','Tìm trong mã nguồn'],
+['Detail.jsx · băm giá','305 / 296','const hash = digest'],
+['Detail.jsx · sửa giá','327 / 318',"tx('updateBid'"],
+['Detail.jsx · đặt cọc','329 / 320',"tx('commit'"],
+['Detail.jsx · mở giá','566 / 558',"tx('reveal'"],
+['Orders.jsx · trả tiền','656 / 256',"tx('pay'"],
+['Orders.jsx · nhận hàng','864 / 417',"tx('receiveGoods'"],
+['Receipt.jsx · sao chép Tx','210 / 103','Copy value={t.hash}'],
+['local-wallet.js · ký','118 / 113','signer.sendTransaction'],
+['local-wallet.js · chờ','125 / 120','await tx.wait()'],
+['chain.js · đọc sự kiện','387 / 387',"chain.queryFilter('*')"]]),
+('h','Bước 1   Chỉ nơi người dùng xác nhận'),
+('p','Trên web, mở phiên A ở vai trò người mua. Trong Detail.jsx, chỉ lệnh gọi commit. Tiếp theo mở backend/local-wallet.js để chỉ hai dòng trích dưới đây.'),
+('c','const tx = await signer.sendTransaction({\nconst receipt = await tx.wait()'),
+('q','“Sau khi kiểm tra PIN và quyền, máy chủ ký bằng ví nội bộ. Lệnh đầu gửi giao dịch. Lệnh sau chờ biên lai để biết giao dịch đã được đưa vào khối.”'),
+('h','Bước 2   Chỉ nơi giao diện đọc kết quả'),
+('p','Mở backend/chain.js dòng 387, rồi Receipt.jsx ở dòng sao chép Tx.'),
+('q','“Ứng dụng đọc sự kiện của hợp đồng để tạo lịch sử. Mỗi dòng có mã Tx để tra lại giao dịch. Mạng Hardhat do hệ thống quản lý và dùng ETH thử nghiệm cho phí mạng.”'),
 ]),
-('2 Đặt cọc hoàn cọc và xử phạt', [
-('p', 'Dùng B thua hợp lệ ở DEMO A để minh họa hoàn cọc và dùng DEMO B riêng để minh họa mất cọc. Thời lượng dự kiến 3 phút.'),
-('n', 'Sau khi chốt DEMO A, B kiểm tra khoản cọc 2.000.000 được hoàn hoặc có thể yêu cầu hoàn theo trạng thái giao diện. Nếu tiền nằm ở mục Có thể rút từ hợp đồng, thực hiện rút về số dư Bidora và xác nhận PIN.'),
-('n', 'A hoặc tài khoản người mua còn quyền tham gia đặt một giá hợp lệ tại DEMO B và nộp cọc 2.000.000. Ghi lại số dư trước và sau.'),
-('n', 'Admin tua DEMO B qua giai đoạn nhận giá rồi hết giai đoạn mở giá. Cố ý không mở giá ở DEMO B. Chọn Chốt kết quả hoặc Chốt phiên và xử lý quá hạn theo trạng thái.'),
-('n', 'Kiểm tra phiên không có giá hợp lệ, người tham gia không nhận lại 2.000.000 tiền cọc. Đối chiếu lịch sử giao dịch và số tiền phạt. Có thể tải lại trang để xác nhận kết quả đã lưu.'),
-('h', 'Biến thể người thắng bỏ thanh toán'),
-('p', 'Dùng một phiên thứ ba nếu muốn trình bày thêm. Người mua đặt và mở giá đúng hạn, Admin chốt có người thắng. Người thắng không thanh toán. Admin tua riêng phiên qua hạn thanh toán rồi xử lý quá hạn. Kiểm tra mất toàn bộ cọc và phiên có thể được Admin mở lại từ hồ sơ cũ. Không dùng DEMO A cho nhánh này vì DEMO A cần thanh toán để demo giữ tiền.'),
-('h', 'Lời thuyết trình'),
-('q', '“Người tham gia chỉ cọc một lần. Người thua đã mở giá hợp lệ được hoàn cọc. Người không mở giá hoặc người thắng không thanh toán đúng hạn mất toàn bộ cọc. Hợp đồng kiểm tra thời hạn và trạng thái trước khi phân bổ tiền phạt theo quy định.”'),
-('h', 'Điểm cần giải thích chính xác'),
-('p', 'Mốc thời gian nằm trong điều kiện của hợp đồng. Để cập nhật trạng thái và phân bổ tiền, cần giao dịch do worker hoặc người có quyền gửi. Blockchain không tự chạy một hàm chỉ vì đồng hồ vừa hết giờ. Việc tua thời gian là công cụ demo được thiết kế cho mạng cục bộ.'),
+('1   Đặt giá kín và mở cam kết cuối cùng', [
+('p','4 phút   •   Phiên A   •   Đối chiếu phiên #008 tại các khối 22, 23 và 26'),
+('h','Bước 1   Người mua A đặt 18 triệu'),
+('p','Nhập 18000000, tạo mật khẩu sao lưu và xác nhận PIN. Ghi số dư trước và sau. Mở Detail.jsx dòng 305, 329 và Bidora.sol dòng 125–134. Chỉ tham số bytes32 digest và dòng thu cọc.'),
+('c','_take(l.deposit,true);\nemit Committed(id,msg.sender);'),
+('q','“Trình duyệt kết hợp giá với salt ngẫu nhiên, mạng, hợp đồng, phiên và ví. Hợp đồng nhận mã băm. Người quan sát thấy có lượt đặt và tiền cọc, còn giá vẫn kín.”'),
+('h','Bước 2   Cập nhật lên 20 triệu'),
+('p','Nhập 20000000 và xác nhận. Ví chỉ giảm 1 triệu sau cả hai lần. Cho B đặt 19 triệu nếu có tài khoản thứ hai. Mở Lịch sử trên blockchain, rồi Detail.jsx dòng 327 và Bidora.sol dòng 136–146.'),
+('c','o.digest=digest;\no.order=l.bids + ++revisions[id];\nemit BidUpdated(id,msg.sender,previous,digest);'),
+('q','“Hợp đồng thay cam kết và cập nhật thứ tự ưu tiên. Người mua không phải cọc thêm. Nếu hai giá bằng nhau, cam kết còn hiệu lực được xác nhận sớm hơn sẽ thắng.”'),
+('h','Bước 3   Mở giá rồi chốt'),
+('p','Admin chọn Demo · Tua tới mốc tiếp theo → Xác nhận tua. A và B mở bản mới nhất bằng mật khẩu sao lưu. Kiểm tra số lượt đã mở trước khi tua tiếp và chốt. Mở Detail.jsx dòng 566 và Bidora.sol dòng 148–162.'),
+('c','require(o.digest==keccak256(abi.encode(block.chainid,address(this),\n    id,msg.sender,price,salt)),"mismatch");\nif(price>l.best || (price==l.best && o.order<l.rank)){'),
+('q','“Hợp đồng tính lại mã băm. Nếu giá hoặc salt khác với cam kết cuối, giao dịch bị từ chối. Trong các giá mở hợp lệ, A thắng với 20 triệu.”'),
+('p','Để giữ kín giá khi chiếu màn hình, chỉ mở JSON sau giai đoạn nhận giá. Tệp tải xuống chứa tag, price và salt ở dạng đọc được. Bản sao trên máy chủ được mã hóa.'),
 ]),
-('3 Giữ tiền trung gian và xác nhận nhận hàng', [
-('p', 'Quay lại DEMO A sau khi A thắng với giá 20.000.000. Thời lượng dự kiến 4 phút. Phần đấu giá đã chốt, nghiệp vụ giao nhận tiếp tục trong mục Đơn hàng.'),
-('n', 'A mở Đấu giá của tôi → Đơn hàng, chọn đơn của DEMO A. Nhập địa chỉ nhận hàng giả rồi thanh toán thêm 18.000.000 bằng PIN. Tổng đã nộp là cọc 2 triệu cộng thanh toán 18 triệu, bằng 20 triệu.'),
-('n', 'Người bán mở cùng đơn. Kiểm tra tiền chưa được giải ngân để rút. Hợp đồng đang giữ tiền trong quá trình giao hàng.'),
-('n', 'Người bán chọn Gửi mã vận đơn, điền mã DEMOA001, thông tin hãng mô phỏng và địa chỉ nhận hàng trả. Admin thực hiện Xác nhận bàn giao rồi Xác nhận giao thành công khi giao diện cho phép. Nhập lý do và ảnh minh họa nếu được yêu cầu.'),
-('n', 'A kiểm tra đơn đã giao rồi bấm Đã nhận và đồng ý giải ngân, xác nhận hành động và PIN nếu được yêu cầu. Đây là thao tác làm giải ngân ngay, chỉ bấm khi đã hoàn tất phần trình bày giữ tiền.'),
-('n', 'Kiểm tra trạng thái hoàn tất và Biên lai. Người bán có khoản được nhận, sau đó rút từ hợp đồng về số dư Bidora nếu chưa được ghi có vào số dư sử dụng.'),
-('h', 'Lời thuyết trình'),
-('q', '“Sau thanh toán, tiền nằm trong cơ chế escrow của hợp đồng. Người bán chưa được rút ngay. Khi người mua xác nhận nhận hàng, hợp đồng mới phân bổ tiền. Nếu đã giao thành công và hết 48 giờ không tranh chấp, worker có thể gửi giao dịch để giải ngân theo điều kiện hợp đồng.”'),
-('h', 'Nhánh khiếu nại nếu giảng viên yêu cầu'),
-('p', 'Chuẩn bị một đơn khác đã giao nhưng chưa xác nhận nhận. Người mua chọn Mở tranh chấp, gửi lý do và bằng chứng. Kiểm tra tiền bị giữ. Admin Phân xử hoàn một phần hoặc bác khiếu nại. Hoàn toàn bộ sau khi nhận hàng cần quy trình trả hàng và xác nhận phù hợp. Không dùng đơn đã giải ngân để minh họa đóng băng tiền còn trong escrow.'),
-('p', 'Blockchain lưu trạng thái và dấu vết giao dịch. Admin mô phỏng vận chuyển và đánh giá bằng chứng ngoài đời. Địa chỉ và ảnh bằng chứng được backend quản lý.'),
+('2   Hoàn cọc và xử lý vi phạm', [
+('p','3 phút   •   Chỉ ra hai kết quả khác nhau của cùng một khoản cọc 1 triệu'),
+('h','Bước 1   Người thua hợp lệ được hoàn cọc'),
+('p','Trong phiên A, Admin kiểm tra đã chốt và A thắng 20 triệu. B đã mở 19 triệu nên có quyền nhận lại cọc. Mở tài khoản B để kiểm tra khoản hoàn và rút về ví nếu đang nằm trong hợp đồng. Mở Bidora.sol dòng 195–206.'),
+('c','require(eligible && o.order>0 && !o.refunded,"no refund");\no.refunded=true;\nbalance[who]+=l.deposit;\nemit Refunded(id,who,l.deposit);'),
+('q','“Hợp đồng kiểm tra điều kiện hoàn và đánh dấu đã hoàn để cùng một lượt đặt không thể nhận lại tiền hai lần.”'),
+('h','Bước 2   Không mở giá ở phiên B'),
+('p','Dùng một phiên riêng chỉ có C tham gia. C đặt 25 triệu, cọc 1 triệu. Admin tua sang mở giá rồi qua hết hạn mà C không mở. Bấm Chốt kết quả nếu phiên chưa được xử lý. Kiểm tra 0 lượt mở trên 1 lượt đặt và khoản phạt 1 triệu.'),
+('p','Mở Bidora.sol dòng 168–176 và 222–227. Trong ví dụ này không có giá nào được mở, nên hợp đồng thu khoản phạt ngay lúc chốt.'),
+('c','uint pending=(l.bids-l.opened)*l.deposit;\nif(l.opened==0) collect(id);'),
+('q','“Một người đặt, không ai mở, nên có một khoản cọc bị phạt. Nếu vẫn có người mở hợp lệ, khoản cọc chưa mở có thể được thu ở bước sau.”'),
+('h','Bước 3   Giải thích trường hợp thắng rồi bỏ thanh toán'),
+('p','Mở Bidora.sol dòng 178–182. Muốn thử trực tiếp, dùng phiên thứ ba đã có người thắng. Để quá hạn thanh toán và kiểm tra sự kiện Defaulted. Giữ phiên A để demo giao hàng.'),
+('c','penalize(l.deposit);\nemit Defaulted(id,l.winner,l.deposit);'),
+('q','“Người thắng bỏ thanh toán mất cọc khi giao dịch xử lý quá hạn được thực thi. Worker hoặc người thao tác phải gửi giao dịch để hợp đồng kiểm tra thời gian.”'),
 ]),
-('4 Phân chia tiền và phí sàn', [
-('p', 'Dùng Biên lai của DEMO A vừa hoàn tất. Thời lượng dự kiến 2 phút. Mục tiêu là đối chiếu toàn bộ tiền đầu vào và tiền được phân bổ.'),
-('n', 'Mở Biên lai của đơn DEMO A. Chỉ lần lượt Cọc của người thắng, Thanh toán thêm và Tổng đã nộp.'),
-('n', 'Chỉ các khoản Hoàn cho người mua, Người bán nhận, Phí sàn và Tổng phân bổ. Kiểm tra thông báo Đã đối soát khi số tiền cân bằng.'),
-('n', 'Ở tài khoản người bán, kiểm tra khoản nhận từ đơn này. Nếu có nhiều đơn hoặc từng rút tiền, đối chiếu từng dòng thời gian thay vì lấy tổng số dư hiện tại làm doanh thu riêng của DEMO A.'),
-('table', [ ['Khoản tiền', 'Giá trị VNĐ'], ['Cọc của người thắng', '2.000.000'], ['Thanh toán thêm', '18.000.000'], ['Tổng giá trị giao dịch', '20.000.000'], ['Phí sàn do người bán chịu', '400.000'], ['Người bán nhận', '19.600.000'] ]),
-('h', 'Lời thuyết trình'),
-('q', '“Hợp đồng tính phí 2% trên giá trị giao dịch sau phần hoàn tiền. Với 20 triệu và không hoàn tiền, sàn nhận 400 nghìn, người bán nhận 19,6 triệu. Cọc là một phần của giá thanh toán, vì vậy tổng tiền của người mua vẫn là 20 triệu.”'),
-('h', 'Ví dụ hoàn tiền một phần'),
-('p', 'Nếu hoàn 5 triệu từ đơn 20 triệu, cơ sở tính phí còn 15 triệu. Phí là 300.000 và người bán nhận 14.700.000. Tổng 5.000.000 + 300.000 + 14.700.000 = 20.000.000. Đây là ví dụ giải thích, chỉ khẳng định đã demo khi thực sự thao tác nhánh hoàn một phần ở đơn riêng.'),
-('p', 'Khoản rút về số dư Bidora là chuyển trong sổ số dư mô phỏng. Chuyển khoản thật vào tài khoản ngân hàng và giải ngân VNĐ thật cần cơ chế thanh toán ngân hàng riêng. Không suy diễn số dư demo theo hệ số ×1.000 thành nghĩa vụ hoàn tiền thật cùng tỷ lệ.'),
+('3   Giữ tiền cho đến khi nhận hàng', [
+('p','3 phút   •   Phiên A   •   Đối chiếu các khối 30, 33, 36 và 40 của phiên #008'),
+('h','Bước 1   Người mua thanh toán phần còn thiếu'),
+('p','A mở Đấu giá của tôi → Đơn hàng, chọn đúng mã vừa chốt. Nhập địa chỉ giả và thanh toán 19 triệu. Chuyển sang người bán để chỉ ra khoản của đơn này chưa được giải ngân. Mở Orders.jsx dòng 656 và Bidora.sol dòng 185–193.'),
+('c','_take(l.best-l.deposit,false);\nl.state=State.Sold;\nticket(id,msg.sender,bytes32(0),proof);\nmove(id,Stage.Packing,block.timestamp+72 hours,0);\nemit Paid(id,msg.sender,l.best);'),
+('q','“Giá trúng 20 triệu đã bao gồm cọc 1 triệu. Hợp đồng chỉ thu thêm 19 triệu. Sự kiện Paid ghi tổng giá trúng. Trạng thái lúc này là chờ đóng gói, người bán có 72 giờ gửi hàng.”'),
+('h','Bước 2   Chỉ nơi ghi nợ và cập nhật vận chuyển'),
+('p','Mở BidoraVND.sol dòng 79–84 để chỉ cách hợp đồng gọi sổ số dư DemoBank. Người bán chọn Gửi mã vận đơn, nhập hãng giả lập, mã DEMOA001 và địa chỉ nhận trả. Admin lần lượt Xác nhận bàn giao và Xác nhận giao thành công.'),
+('c','ledger.collect(msg.sender, amount);'),
+('q','“Hợp đồng ghi nợ VNĐ mô phỏng. Admin đóng vai đơn vị vận chuyển và cập nhật trạng thái qua luồng shipping ở Bidora.sol dòng 263. Blockchain ghi nhận thông tin mà đơn vị này cung cấp.”'),
+('h','Bước 3   A xác nhận sau khi kiểm tra hàng'),
+('p','Chọn Đã nhận và đồng ý giải ngân. Mở Orders.jsx dòng 864 rồi Bidora.sol dòng 250–253. Xem điều kiện trước lệnh settle.'),
+('c','require(msg.sender==lots[id].winner && orders[id].stage==Stage.Delivered,"buyer");\nsettle(id,0,0);'),
+('q','“Chỉ người thắng mới xác nhận được khi đơn đã giao. Nếu có khiếu nại trước giải ngân, tiền tiếp tục được giữ. Nếu hết 48 giờ mà không có tranh chấp, worker có thể kích hoạt giải ngân.”'),
+('p','Khi được hỏi về nhánh khác, mở dispute dòng 254 hoặc expire dòng 342. Muốn thử tranh chấp, dùng đơn riêng trước khi đồng ý giải ngân.'),
 ]),
-('5 Truy xuất lịch sử và chứng minh giao dịch', [
-('p', 'Dùng DEMO A, DEMO B và lịch sử nạp tiền đã có. Thời lượng dự kiến 3 phút. Mục tiêu là liên kết thao tác trên ứng dụng với giao dịch và sự kiện blockchain.'),
-('n', 'Mở Lịch sử trên blockchain ở phiên DEMO A và Dòng thời gian trong Biên lai. Chỉ chuỗi sự kiện mở phiên, cam kết, cập nhật, mở giá, chốt, thanh toán và giải ngân theo dữ liệu thực tế.'),
-('n', 'Chọn một giao dịch mở giá hoặc thanh toán. Sao chép đầy đủ mã Tx và chỉ số khối, địa chỉ thực hiện, thời điểm hiển thị. Tải lại trang và kiểm tra giao dịch vẫn xuất hiện.'),
-('n', 'Mở DEMO B và chỉ ra kết quả phạt tương ứng với giao dịch xử lý quá hạn. Đối chiếu với số dư và khoản cọc đã quan sát ở bước 2.'),
-('n', 'Mở Quản lý ví để trình bày lần nạp SePay đã có. Dùng số tiền và mã giao dịch đang hiện trong lịch sử. Không cần chuyển tiền thật lần nữa để phục vụ bài trình bày.'),
-('h', 'Lời thuyết trình'),
-('q', '“Mỗi thay đổi trạng thái quan trọng được gửi thành giao dịch và phát sự kiện trên Hardhat. Em có thể đối chiếu mã giao dịch, số khối, số tiền và biên lai. Giao diện đọc lại dữ liệu để giải thích quá trình từ đặt cọc đến phân bổ tiền.”'),
-('h', 'Giải thích nạp SePay đúng phạm vi'),
-('p', 'Ngân hàng nhận chuyển khoản thật. SePay báo cho backend qua webhook. Backend xác thực HMAC và kiểm tra điều kiện, sau đó gọi hợp đồng ghi có VNĐ mô phỏng theo tỷ lệ đã cấu hình. Chống xử lý trùng ở luồng tích hợp giúp một giao dịch nhận tiền không bị cộng lại khi SePay gửi lại thông báo. Blockchain không tự quan sát tài khoản ngân hàng.'),
-('h', 'Điểm cần nói rõ về tính minh bạch'),
-('p', 'Hardhat là mạng cục bộ do hệ thống vận hành. Mã Tx không tra được trên Etherscan Mainnet. Backend quản lý khóa ví và ký thay người dùng. Người quản trị hạ tầng có thể thay hoặc khởi tạo lại môi trường, nên không tuyên bố dữ liệu tuyệt đối bất biến trước chính người vận hành. Muốn kiểm chứng sâu cần truy vấn node và receipt, ngoài việc nhìn giao diện.'),
+('4   Kiểm tra phí sàn và tiền người bán', [
+('p','2 phút   •   Dùng phần Quyết toán và Biên lai của đơn hàng đã giải ngân'),
+('h','Bước 1   Đối chiếu số tiền trên web'),
+('p','Chọn đơn của phiên A hoặc xem lại đơn #008 bằng tài khoản có quyền. Đọc cọc và phần thanh toán thêm trước, sau đó chỉ tổng phân bổ.'),
+('table',[['Khoản tiền của phiên #008','VNĐ mô phỏng'],['Tiền cọc đã thu','1.000.000'],['Thanh toán thêm','19.000.000'],['Tổng đã nộp','20.000.000'],['Hoàn người mua','0'],['Phí sàn 2%','400.000'],['Người bán nhận','19.600.000']]),
+('q','“Hai khoản thu cộng lại bằng 20 triệu. Tổng phần người bán và phí sàn cũng bằng 20 triệu. Biên lai cho phép kiểm tra cả hai phía.”'),
+('h','Bước 2   Chỉ công thức trong hợp đồng'),
+('p','Mở Bidora.sol dòng 235–248. Đặt con trỏ tại dòng 239 rồi chỉ các tài khoản được ghi có. Các dòng sau trích từ hàm settle.'),
+('c','uint net=l.best-back;\nuint fee=net/50;\nbalance[treasury]+=fee;\nfees+=fee;\nbalance[l.seller]+=net-fee;\nbalance[l.winner]+=back;'),
+('q','“Hợp đồng trừ khoản hoàn trước rồi chia nguyên cho 50 để lấy phí 2%. Nếu hoàn 5 triệu thì phí còn 300 nghìn, người bán nhận 14,7 triệu. Đây là ví dụ giả định.”'),
+('h','Bước 3   Chuyển từ công thức sang chứng từ'),
+('c','emit Settled(id,back,net-fee,fee,fault);'),
+('q','“Năm giá trị này lần lượt là mã phiên, tiền hoàn, tiền bán ròng, phí và mã lỗi. Em sẽ đọc chính sự kiện này từ node để kiểm tra con số trên web.”'),
 ]),
+('5   Tìm giao dịch cần kiểm chứng', [
+('p','3 phút cho hai trang tiếp theo   •   Dùng phiên #008 đã hoàn tất trên Hardhat của máy demo'),
+('h','Bước 1   Chọn đúng sự kiện'),
+('p','Mở http://127.0.0.1:3080/#lot/8 và kéo đến Lịch sử trên blockchain. Trong Đơn hàng, xem Nhật ký giao dịch chuỗi khối ở biên lai. Đối chiếu các mốc đã đọc từ node dưới đây.'),
+('table',[['Khối','Sự kiện','Điều cần chỉ'],['11','Created','Mở phiên #008'],['22','Committed','Cam kết và cọc'],['23','BidUpdated','Thay cam kết'],['26','Revealed','Mở giá 20 triệu'],['29','Finalized','Chốt giá 20 triệu'],['30','Paid','Đã thanh toán đủ'],['33 và 36','Status','Vận chuyển rồi giao'],['40','Settled','Phân bổ tiền']]),
+('q','“Mỗi dòng cho biết một bước đã xảy ra ở khối nào. Em chọn khối 40 vì cần kiểm tra khoản giải ngân. Khối 30 ghi nhận việc người mua đã thanh toán.”'),
+('h','Bước 2   Sao chép mã giao dịch đầy đủ'),
+('p','Bấm Tx của giao dịch xác nhận nhận hàng tại khối 40. Mở Receipt.jsx dòng 210. Nhãn hiển thị rút gọn, còn nút sao chép dùng toàn bộ t.hash.'),
+('c',"""<Copy value={t.hash} label={'Tx ' + short(t.hash)} />"""),
+('q','“Mã Tx định danh giao dịch để truy vấn biên lai. Mã băm cam kết được dùng ở bước mở giá. Hai giá trị này phục vụ hai mục đích khác nhau.”'),
+('h','Bước 3   Chuyển sang Terminal'),
+('p','Mở PowerShell trong thư mục Bidora. Trang sau có sẵn mã Tx của #008. Nếu đã tạo phiên mới, thay giá trị trong nháy đơn ở dòng đầu bằng mã Tx vừa sao chép. Mã phiên, khối và số tiền sẽ thay đổi theo giao dịch mới.'),
+]),
+('Đọc biên lai trực tiếp từ Hardhat', [
+('p','Chọn toàn bộ khối lệnh dưới đây, dán vào PowerShell trong thư mục Bidora và nhấn Enter. Giữ nguyên hai dòng bao quanh đoạn JavaScript. Lệnh chỉ đọc dữ liệu.'),
+('c',"""$tx = '0xc996cbeebb6d120ce745184229b7308ec825ea095dba4aaf6bc8c536d08d5d05'
+@'
+const {JsonRpcProvider, Interface} = require("ethers")
+const rpc = new JsonRpcProvider(process.env.RPC)
+const abi = new Interface(require("./.local/contractVND.json").abi)
+async function show() {
+  const r = await rpc.getTransactionReceipt(process.argv[2])
+  if (!r) return console.log("Khong tim thay Tx")
+  console.log("Tx", r.hash)
+  console.log("Block", r.blockNumber, "Status", r.status)
+  console.log("Contract", r.to)
+  for (const log of r.logs) {
+    const e = abi.parseLog(log)
+    if (e) console.log(e.name, e.args.map(String))
+  }
+}
+show().catch(console.error)
+'@ | docker compose exec -T app node - $tx"""),
+('h','Kết quả cần chỉ khi dùng giao dịch mẫu'),
+('c',"""Block 40 Status 1
+Contract 0x8464135c8F25Da09e49BC8782676a84730C318bC
+Settled [ '8', '0', '19600000', '400000', '0' ]"""),
+('p','Đối chiếu mã Tx với web. Status 1 ở dòng Block cho biết giao dịch đã thực thi thành công. Sự kiện tên Status ở các dòng tiếp theo mô tả trạng thái đơn hàng. Tìm dòng Settled để đối chiếu với Bidora.sol dòng 248.'),
+('q','“Em truy vấn biên lai từ node bằng mã giao dịch, rồi dùng ABI của hợp đồng để giải mã sự kiện. Phiên 8 hoàn 0 đồng, người bán nhận 19,6 triệu, sàn nhận 400 nghìn và mã lỗi bằng 0. Kết quả khớp với biên lai trên web.”'),
+('h','Nếu không tìm thấy giao dịch'),
+('p','Kiểm tra Docker Compose đang chạy đúng dự án. Mã mẫu thuộc mạng cục bộ đã dùng để demo. Nếu mạng được tạo lại, lấy Tx mới ở một đơn đã giải ngân. Nếu chỉ thấy Paid, hãy chọn lại giao dịch giải ngân. Nếu PowerShell chờ nhập tiếp, kiểm tra dấu đóng của khối lệnh nằm sát đầu dòng.'),
+]),
+
 ('Câu hỏi thường gặp và xử lý khi demo', [
 ('h', 'Vì sao dùng VNĐ mà vẫn có blockchain'),
 ('p', 'VNĐ trên giao diện là đơn vị kế toán mô phỏng trong hợp đồng DemoBank. BidoraVND sử dụng số dư này để thu cọc và thanh toán, còn giao dịch Ethereum vẫn chạy trên Hardhat. Đây không phải token VNĐ được ngân hàng bảo chứng.'),
@@ -115,24 +182,36 @@ pages = [
 ('h', 'Không thấy nút đặt hoặc mở giá'),
 ('p', 'Kiểm tra vai trò người mua, trạng thái email và KYC, ví, PIN, quyền tham gia, thời hạn và số dư. Admin và chính người bán không được đặt giá cho phiên của mình. Không dùng chung hồ sơ trình duyệt cho nhiều vai trò.'),
 ('h', 'Các dấu hiệu hoàn thành bài demo'),
-('p', 'DEMO A có cam kết cập nhật, mở đúng giá 20 triệu, đã thanh toán và giải ngân. Biên lai cân bằng 20 triệu, phí 400 nghìn, người bán nhận 19,6 triệu. DEMO B chứng minh mất 2 triệu vì không mở giá. Mỗi kết quả có giao dịch blockchain để đối chiếu.'),
+('p', 'Phiên A có cam kết cập nhật, mở đúng giá 20 triệu, đã thanh toán và giải ngân. Biên lai cân bằng 20 triệu, phí 400 nghìn, người bán nhận 19,6 triệu. Phiên B chứng minh mất 1 triệu vì không mở giá. Mỗi kết quả có giao dịch blockchain để đối chiếu.'),
 ('h', 'Lời kết bài trình bày'),
 ('q', '“Trong phạm vi đồ án, hợp đồng thực thi cam kết giá, khóa và phân bổ tiền theo trạng thái. Backend phụ trách tài khoản, bằng chứng, vận chuyển mô phỏng và kết nối SePay. Giá trị của blockchain thể hiện ở quy tắc có thể kiểm tra và lịch sử giao dịch có thể đối soát.”'),
 ('p', 'Tài liệu đối chiếu mã nguồn gồm DEMO.md, blockchain/contracts/Bidora.sol, blockchain/contracts/BidoraVND.sol, frontend/Advance.jsx, frontend/Orders.jsx và frontend/Receipt.jsx. Kịch bản cần được tập dượt trên các phiên riêng trước khi trình bày chính thức.'),
 ])]
 
 for idx, (title, blocks) in enumerate(pages):
-    if idx: doc.add_page_break()
-    doc.add_paragraph(title, 'Title' if idx == 0 else 'Heading 1')
+
+    heading = doc.add_paragraph(title, 'Title' if idx == 0 else 'Heading 1')
+    heading.paragraph_format.page_break_before = bool(idx)
     number = 0
     for kind, text in blocks:
         if kind == 'h': doc.add_paragraph(text, 'Heading 2')
+        elif kind == 'c':
+            p = doc.add_paragraph()
+            p.paragraph_format.line_spacing = 1.05
+            run = p.add_run(text)
+            run.font.name = 'Consolas'
+            run.font.size = Pt(9)
+            run.font.color.rgb = RGBColor.from_string('143F66')
         elif kind == 'table':
-            table = doc.add_table(rows=0, cols=2)
+            table = doc.add_table(rows=0, cols=len(text[0]))
             for ri, row in enumerate(text):
                 cells = table.add_row().cells
                 for ci, value in enumerate(row):
                     cells[ci].text = value
+                    para = cells[ci].paragraphs[0]
+                    para.paragraph_format.space_before = Pt(3)
+                    para.paragraph_format.space_after = Pt(3)
+                    for run in para.runs: run.font.size = Pt(10)
                     tcpr = cells[ci]._tc.get_or_add_tcPr()
                     borders = OxmlElement('w:tcBorders')
                     for edge in ['top','left','bottom','right']:
@@ -141,7 +220,7 @@ for idx, (title, blocks) in enumerate(pages):
                     if ri == 0:
                         sh = OxmlElement('w:shd'); sh.set(qn('w:fill'),'E8EEF4'); tcpr.append(sh)
                         for run in cells[ci].paragraphs[0].runs: run.bold = True
-            doc.add_paragraph()
+            # The following paragraph supplies spacing.
         else:
             if kind == 'n': number += 1; text = f'{number}. {text}'
             p = doc.add_paragraph(text)
