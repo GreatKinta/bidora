@@ -1,0 +1,18 @@
+# Copy to compose.override.yaml only after placing a verified database in ./database.
+services:
+  app:
+    environment:
+      DATABASE_URL: file:/database/bidora.db
+    volumes:
+      - type: bind
+        source: ./database
+        target: /database
+        bind:
+          create_host_path: false
+    command:
+      - sh
+      - -ec
+      - |
+        test -s /database/bidora.db || { echo "Missing database/bidora.db"; exit 1; }
+        node_modules/.bin/prisma db push --skip-generate
+        exec node backend/server.js

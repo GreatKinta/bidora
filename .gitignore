@@ -2,6 +2,8 @@ node_modules/
 dist/
 .local/
 *.db*
+/database/
+/compose.override.yaml
 .env
 *.log
 backend/prisma/*.sqlite*

@@ -52,6 +52,16 @@ Backend xác thực PIN, kiểm tra quyền và ký bằng địa chỉ Hardhat 
 
 ## Dữ liệu Docker
 
+### Mở SQLite trong DBeaver trên Windows
+
+Khi có `compose.override.yaml` từ mẫu `compose.sqlite.example.yaml`, ứng dụng dùng trực tiếp `database/bidora.db` trong thư mục dự án. Chọn SQLite trong DBeaver, trỏ Path tới tệp này và dùng chế độ chỉ đọc. Có thể bật Auto-refresh trong tab Data. Tránh chỉnh sửa tệp từ Windows khi dịch vụ đang chạy.
+
+Để chuyển một bản cài mặc định, dừng app, dùng SQLite backup sao chép `/data/bidora.db` từ volume sang `database/bidora.db`, kiểm tra dữ liệu rồi mới sao chép mẫu thành `compose.override.yaml` và chạy `docker compose up -d --no-deps app`. Kiểm tra `docker compose exec app printenv DATABASE_URL` trả về `file:/database/bidora.db`. Không ghi đè tệp đang sử dụng.
+
+Giữ tệp override khi khởi động lại. Bản SQLite cũ trong volume sẽ không cập nhật sau chuyển đổi. Khi sao lưu, dừng ứng dụng và sao lưu cả thư mục `database` lẫn hai volume. Tệp override và thư mục dữ liệu chỉ lưu trên máy.
+
+### Cấu hình mặc định
+
 Hai volume `bidora_vnd-data` và `bidora_vnd-chain` lưu cơ sở dữ liệu và nhật ký blockchain. Dùng `docker compose stop` để dừng và `docker compose up -d` để chạy lại. Sao lưu cả hai cùng lúc khi đã dừng. Tránh xóa volume.
 
 Các volume ETH cũ được giữ riêng. Phiên, số dư và tệp mở giá cũ không dùng cho mạng VNĐ. Công cụ `scripts/import-accounts.js` dành cho lần chuyển dữ liệu đầu tiên với database đích trống đã tạo schema và volume cũ gắn chỉ đọc tại `/old`. Công cụ giữ tài khoản, mật khẩu đã băm, hồ sơ KYC và vi phạm, tạo địa chỉ nội bộ và yêu cầu thiết lập PIN mới. Bản cài mới độc lập không cần bước này.

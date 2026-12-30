@@ -3,6 +3,8 @@ node_modules
 .env
 *.log
 **/*.db*
+database/
+compose.override.yaml
 dist
 .git
 **/*.zip
