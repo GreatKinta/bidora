@@ -59,6 +59,7 @@ await db.user.upsert({
 await bootstrap(db, password)
 const app = express()
 app.disable('x-powered-by')
+app.set('trust proxy', 'loopback, linklocal, uniquelocal')
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff')
   res.setHeader(
@@ -68,7 +69,7 @@ app.use((req, res, next) => {
   if (
     req.method === 'POST' &&
     (!req.is('application/json') ||
-      (req.headers.origin && req.headers.origin !== 'http://' + req.headers.host))
+      (req.headers.origin && req.headers.origin !== req.protocol + '://' + req.headers.host))
   )
     return res.sendStatus(403)
   next()
@@ -97,7 +98,11 @@ const userFields = {
   restoredAt: true,
 }
 const include = { seller: { select: { wallet: true, name: true } } }
-const opts = { httpOnly: true, sameSite: 'strict', maxAge: 86400000 }
+const cookieOpts = (req) => ({
+  httpOnly: true,
+  sameSite: 'strict',
+  secure: !!req?.secure,
+})
 const auth = async (req, res, next) => {
   let sub, version
   try {
@@ -146,9 +151,12 @@ function getMarket(force = false) {
 }
 function session(res, u) {
   const token = jwt.sign({ version: u.session }, key, { subject: String(u.id), expiresIn: '24h' })
-  res.cookie('bidora', token, opts)
+  res.cookie('bidora', token, { ...cookieOpts(res.req), maxAge: 86400000 })
 }
-const ctx = { db, app, key, fail, auth, admin, session, getMarket }
+function clearSession(res) {
+  res.clearCookie('bidora', cookieOpts(res.req))
+}
+const ctx = { db, app, key, fail, auth, admin, session, clearSession, getMarket }
 const sync = worker(ctx)
 localWallet(ctx)
 bankRoutes(ctx)
@@ -183,7 +191,10 @@ function sendImage(res, row, cacheControl) {
 }
 app.post('/api/:mode', async (req, res, next) => {
   const mode = req.params.mode
-  if (mode === 'logout') return res.clearCookie('bidora').json({})
+  if (mode === 'logout') {
+    clearSession(res)
+    return res.json({})
+  }
   if (!['register', 'login'].includes(mode)) return next()
   const { email, password } = login.parse(req.body)
   let u = await db.user.findUnique({ where: { email } })
@@ -421,7 +432,17 @@ app.post('/api/block', auth, admin, async (req, res) => {
 })
 app.use('/api', (_, res) => res.sendStatus(404))
 app.use(express.static('dist'))
+const revertMessages = {
+  'nothing due': 'Phiên đã được chốt hoặc chưa đến mốc xử lý tiếp theo. Hãy tải lại trang.',
+  'not ready': 'Phiên chưa đến thời điểm thực hiện thao tác này.',
+  'not payable': 'Phiên không còn ở trạng thái chờ thanh toán.',
+  paid: 'Phiên đã được thanh toán, không thể thực hiện thao tác này.',
+  empty: 'Không còn số dư để rút.',
+  'no refund': 'Không đủ điều kiện nhận hoàn cọc hoặc đã nhận trước đó.',
+  offer: 'Giá mở không hợp lệ hoặc thấp hơn giá khởi điểm.',
+}
 app.use((err, req, res, next) => {
+  const revert = err?.code === 'CALL_EXCEPTION' && revertMessages[err.reason]
   const msg =
     err instanceof z.ZodError
       ? req.path === '/api/listings' && err.issues[0]?.path?.[0] === 'image'
@@ -435,8 +456,8 @@ app.use((err, req, res, next) => {
             : 'Ảnh quá lớn.'
           : err.status
             ? err.message
-            : 'Không thể xử lý yêu cầu. Kiểm tra dữ liệu và mạng Hardhat.'
-  if (!err.status && !(err instanceof z.ZodError) && err.code !== 'P2002')
+            : revert || 'Không thể xử lý yêu cầu. Kiểm tra dữ liệu và mạng Hardhat.'
+  if (!err.status && !revert && !(err instanceof z.ZodError) && err.code !== 'P2002')
     console.error(err.code || err.shortMessage || err.name)
   res.status(err.status || 400).json({ error: msg })
 })

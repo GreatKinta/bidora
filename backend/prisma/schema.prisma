@@ -133,6 +133,7 @@ model SepayOrder {
   number Int @unique
   owner String
   network String
+  cashOut Boolean @default(false)
   bank String
   account String
   holder String

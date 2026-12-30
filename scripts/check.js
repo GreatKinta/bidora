@@ -103,6 +103,48 @@ async function main() {
   const credentials = { name: 'Người bán', email: 'new@example.org', password: 'password-test' }
   const root = { email: 'admin@bidora.local', password: readFileSync(dir + '/password', 'utf8') }
   await admin('login', root)
+  const httpsLogin = await fetch(url + 'login', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-forwarded-proto': 'https',
+      origin: 'https://127.0.0.1:3080',
+    },
+    body: JSON.stringify(root),
+  })
+  assert.equal(httpsLogin.status, 200)
+  assert.match(httpsLogin.headers.get('set-cookie') || '', /;\s*Secure\b/i)
+  const wrongScheme = await fetch(url + 'login', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-forwarded-proto': 'https',
+      origin: 'http://127.0.0.1:3080',
+    },
+    body: JSON.stringify(root),
+  })
+  assert.equal(wrongScheme.status, 403)
+  const crossOrigin = await fetch(url + 'login', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-forwarded-proto': 'https',
+      origin: 'https://evil.example',
+    },
+    body: JSON.stringify(root),
+  })
+  assert.equal(crossOrigin.status, 403)
+  const httpsLogout = await fetch(url + 'logout', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-forwarded-proto': 'https',
+      origin: 'https://127.0.0.1:3080',
+    },
+    body: '{}',
+  })
+  assert.equal(httpsLogout.status, 200)
+  assert.match(httpsLogout.headers.get('set-cookie') || '', /;\s*Secure\b/i)
   await user('register', { ...credentials, admin: true })
   assert.equal((await user('me')).admin, false)
   await user('register', credentials, 400)
@@ -231,10 +273,15 @@ async function main() {
     await other('bank', { ...mode, cashOut: true }, 400)
     await other('bank', { ...mode, amount: '1000000' }, 400)
     await other('bank', mode)
-    const [o] = (await other('sepay')).orders
+    const sepayState = await other('sepay')
+    assert(typeof sepayState.serverNow === 'number')
+    const [o] = sepayState.orders
+    assert.equal(o.waiting, true)
+    assert(o.remainingMs > 60000)
     assert.equal(o.credit, 10000000)
     assert.equal((await user('sepay')).orders.length, 0)
     assert.equal((await other('me')).walletInfo.vnd, '0')
+    await user('sepay/cancel', { code: o.code }, 400)
     await admin('bank/review', { ...base, number: o.number, approved: true }, 403)
     async function hook(id, patch = {}, age = 0, key = env.SEPAY_SECRET) {
       const { webhookNow } = await import('../backend/webhook-clock.js')
@@ -294,8 +341,58 @@ async function main() {
     await waitFor(async () => (await other('sepay')).orders[0].state === 'EXPIRED')
     assert.equal((await other('me')).bank.available, '90000000')
     assert.equal((await other('me')).walletInfo.vnd, '10000000')
+    await other('bank', { ...mode, nonce: 2 })
+    const [cancelOrder] = (await other('sepay')).orders
+    assert.equal(cancelOrder.waiting, true)
+    assert.equal((await other('me')).bank.pending, cancelOrder.number)
+    await other('sepay/cancel', { code: cancelOrder.code })
+    assert.equal((await other('sepay')).orders[0].state, 'EXPIRED')
+    assert.equal((await other('me')).bank.pending, 0)
+    assert.equal((await other('me')).bank.available, '90000000')
+    const payoutBase = {
+      ...mode,
+      cashOut: true,
+      bank: 'Vietcombank',
+      account: '0123456789',
+      holder: 'nguyen van b',
+    }
+    await other('bank', { ...payoutBase, amount: '999', nonce: 3 }, 400)
+    await other('bank', { ...payoutBase, amount: '15000', nonce: 3 }, 400)
+    await other('bank', { ...payoutBase, amount: '1000', nonce: 3 })
+    const afterReq1 = await other('sepay')
+    assert.equal(afterReq1.reserve, 9000)
+    const [out1] = afterReq1.orders
+    assert.equal(out1.cashOut, true)
+    assert.match(out1.code, /^OUT[A-F0-9]{16}$/)
+    assert.equal(out1.holder, 'NGUYEN VAN B')
+    assert.equal((await other('me')).walletInfo.vnd, '9000000')
+    await hook(10, { transferType: 'out', transferAmount: 50000, content: 'mua ca phe' })
+    assert.equal((await admin('sepay')).issues.length, 4)
+    assert.equal(
+      await hook(11, { transferType: 'out', transferAmount: 1000, content: 'Chi tra ' + out1.code }),
+      200,
+    )
+    await waitFor(async () => (await other('sepay')).orders[0].state === 'CREDITED')
+    assert.equal((await other('me')).bank.pending, 0)
+    assert.equal((await other('me')).bank.available, '91000000')
+    await other('bank', { ...payoutBase, amount: '9000', nonce: 4 })
+    const [out2] = (await other('sepay')).orders
+    assert.equal((await other('me')).walletInfo.vnd, '0')
+    assert.equal((await other('sepay')).reserve, 0)
+    await other('sepay/payout', { ...base, code: out2.code, approved: true }, 403)
+    await admin('sepay/payout', { ...base, code: out2.code, approved: false })
+    assert.equal((await other('sepay')).orders[0].state, 'EXPIRED')
+    assert.equal((await other('me')).walletInfo.vnd, '9000000')
+    assert.equal((await other('sepay')).reserve, 9000)
+    await other('bank', { ...payoutBase, amount: '9000', nonce: 5 })
+    const [out3] = (await other('sepay')).orders
+    await admin('sepay/payout', { ...base, code: out3.code, approved: true })
+    assert.equal((await other('sepay')).orders[0].state, 'CREDITED')
+    await hook(12, { transferType: 'out', transferAmount: 9000, content: out3.code })
+    assert.equal((await other('sepay')).orders[0].payment, '12')
+    assert.equal((await admin('sepay')).issues.length, 4)
     console.log(
-      'PASS SePay HMAC, amount, bank, ownership, timeout, duplicate prevention and 1000x credit',
+      'PASS SePay HMAC, deposit, payout VietQR, reserve cap, out-webhook, admin review and 1000x conversion',
     )
     return
   }
@@ -530,6 +627,7 @@ async function main() {
   await next(final)
   await restart()
   assert.equal((await admin('market')).lots.find((l) => l.lot === final).advances.length, 1)
+  await sendLocal(other, 'reveal', [final, 10000000n, ethers.ZeroHash], 0n, {}, 400)
   await sendLocal(other, 'reveal', [final, 20000000n, ethers.ZeroHash])
   await next(final)
   const inOrders = async (who) => (await who('inbox')).some((row) => row.lot === final)
@@ -539,6 +637,8 @@ async function main() {
     { kind: 'address', note: 'Demo · 0123456789 · 123 demo shipping' },
     403,
   )
+  await sendLocal(other, 'finalize', [final], 0n, {}, 403)
+  await sendLocal(user, 'finalize', [final], 0n, {}, 403)
   await sendLocal(admin, 'finalize', [final])
   await admin('market?refresh=1')
   for (const who of [admin, user, other]) assert.equal(await inOrders(who), true)
@@ -582,6 +682,13 @@ async function main() {
   assert.equal((await user('market')).penalties, String(4000000n))
   await user('password/change', { current: credentials.password })
   const changeCode = otp(credentials.email, 'Đổi mật khẩu')
+  await session()('mailbox', undefined, 401)
+  const userBox = await user('mailbox')
+  assert.equal(userBox.email, credentials.email)
+  assert(userBox.messages.some((m) => m.text.includes(changeCode)))
+  const otherBox = await other('mailbox')
+  assert.equal(otherBox.email, 'other@example.org')
+  assert(!otherBox.messages.some((m) => m.text.includes(changeCode)))
   await user('password/change', {
     current: credentials.password,
     code: changeCode,
@@ -589,6 +696,14 @@ async function main() {
   })
   await user('password/reset', { email: credentials.email })
   const code = otp(credentials.email, 'Khôi phục')
+  const resetBox = await session()('mailbox/reset', { email: credentials.email })
+  assert(resetBox.messages.length > 0)
+  assert(resetBox.messages.every((m) => m.subject.startsWith('Khôi phục mật khẩu')))
+  assert(resetBox.messages[0].text.includes(code))
+  await session()('password/reset', { email: root.email })
+  const adminResetBox = await session()('mailbox/reset', { email: root.email })
+  assert.equal(adminResetBox.messages.length, 0)
+  assert.equal(adminResetBox.restricted, true)
   await user('password/reset', { email: credentials.email, code, password: credentials.password })
   await user(
     'password/reset',

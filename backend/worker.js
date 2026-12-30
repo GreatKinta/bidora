@@ -94,7 +94,7 @@ export function worker({ db, getMarket }) {
             time +
             ' (giờ Việt Nam trên Hardhat). ' +
             (phase === 'pay'
-              ? 'Chốt kết quả nếu cần rồi vào Đơn hàng để thanh toán.'
+              ? 'Sau khi Admin chốt kết quả, hãy vào Đơn hàng để thanh toán.'
               : 'Hãy mở Bidora để hoàn tất đúng hạn.'),
           true,
         )

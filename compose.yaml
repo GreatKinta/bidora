@@ -10,7 +10,7 @@ x-base: &base
 services:
   tunnel:
     image: cloudflare/cloudflared@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
-    profiles: ["sepay"]
+    profiles: ["sepay", "public"]
     restart: unless-stopped
     command: ["tunnel","--no-autoupdate","run"]
     environment:

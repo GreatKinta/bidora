@@ -22,8 +22,8 @@ export default function WalletAccess({ manage }) {
             ? 'Tạo PIN giao dịch'
             : me.bank.sepay
               ? me.admin
-                ? 'Đối soát SePay'
-                : 'Nạp qua SePay'
+                ? 'Đối soát & Chi trả SePay'
+                : 'Nạp / rút SePay'
               : me.admin
                 ? 'Duyệt nạp / rút'
                 : 'Nạp / rút VNĐ'}

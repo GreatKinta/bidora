@@ -1,4 +1,4 @@
-import { sepay, createOrder } from './sepay.js'
+import { sepay, createOrder, SEPAY_BANKS, sepaySummary, withSepayLock } from './sepay.js'
 import { z } from 'zod'
 import bcrypt from 'bcryptjs'
 import { ledger, rpc, addresses, run, networkRun } from './chain.js'
@@ -93,27 +93,65 @@ export function bankRoutes({ app, auth, admin, fail, db }) {
         nonce: z.number().int().nonnegative(),
       })
       .parse(req.body)
-    if (sepay && (cashOut || req.body.mode !== 'sepay'))
-      fail('Chỉ hỗ trợ nạp SePay. Không được rút tiền thật.')
+    if (sepay && req.body.mode !== 'sepay')
+      fail('Chế độ SePay đang bật. Hãy thao tác qua mục SePay.')
     if (!sepay && req.body.mode) fail('SePay chưa được bật.')
-    if (sepay && (+amount < 10000 || +amount > 100000))
-      fail('Mỗi lần nạp từ 10.000 đến 100.000 đồng.')
+    let payout = null
+    if (sepay) {
+      if (!cashOut && (+amount < 10000 || +amount > 100000))
+        fail('Mỗi lần nạp từ 10.000 đến 100.000 đồng.')
+      if (cashOut && (+amount < 1000 || +amount > 2000000))
+        fail('Số tiền rút tối thiểu là 1.000.000 ₫ số dư Bidora (1.000 ₫ thật).')
+      if (cashOut) {
+        payout = z
+          .object({
+            bank: z.enum(SEPAY_BANKS),
+            account: z
+              .string()
+              .trim()
+              .regex(/^[0-9A-Za-z]{4,25}$/),
+            holder: z.string().trim().min(2).max(80),
+          })
+          .parse({
+            bank: req.body.bank,
+            account: req.body.account,
+            holder: typeof req.body.holder === 'string' ? req.body.holder.trim().toUpperCase() : '',
+          })
+      }
+    }
     const credit = sepay ? BigInt(amount) * 1000n : BigInt(amount)
     await confirm(req)
-    if (await ledger.pending(u.wallet)) fail('Hãy chờ duyệt yêu cầu hiện tại.')
-    if (credit > (await (cashOut ? ledger.available(u.wallet) : ledger.bank(u.wallet))))
-      fail(sepay ? 'Vượt hạn mức VNĐ mô phỏng còn lại.' : 'Số dư không đủ.')
-    const signer = addresses.includes(u.wallet)
-      ? await rpc.getSigner(u.wallet)
-      : demo(u).connect(rpc)
-    if (
-      signer.address.toLowerCase() !== u.wallet ||
-      nonce !== (await rpc.getTransactionCount(u.wallet, 'pending'))
-    )
-      fail('Tải lại trang để cập nhật số dư.')
-    const receipt = await (await ledger.connect(signer).request(credit, cashOut, { nonce })).wait()
-    if (sepay) await createOrder(db, receipt, u, Number(amount), Number(credit))
-    res.json({ hash: receipt.hash })
+    const execute = async () => {
+      if (await ledger.pending(u.wallet)) fail('Hãy chờ xử lý xong yêu cầu hiện tại.')
+      if (credit > (await (cashOut ? ledger.available(u.wallet) : ledger.bank(u.wallet))))
+        fail(
+          sepay && !cashOut
+            ? 'Vượt hạn mức VNĐ mô phỏng còn lại.'
+            : 'Số dư ví VNĐ khả dụng không đủ.',
+        )
+      if (sepay && cashOut) {
+        const { reserve } = await sepaySummary(db)
+        if (Number(amount) > reserve)
+          fail(
+            'Vượt quá quỹ tiền thật đã nạp qua SePay hiện có (' +
+              reserve.toLocaleString('vi-VN') +
+              ' ₫ thật). Số dư mô phỏng tặng sẵn không thể rút thành tiền thật.',
+          )
+      }
+      const signer = addresses.includes(u.wallet)
+        ? await rpc.getSigner(u.wallet)
+        : demo(u).connect(rpc)
+      if (
+        signer.address.toLowerCase() !== u.wallet ||
+        nonce !== (await rpc.getTransactionCount(u.wallet, 'pending'))
+      )
+        fail('Tải lại trang để cập nhật số dư.')
+      const receipt = await (await ledger.connect(signer).request(credit, cashOut, { nonce })).wait()
+      if (sepay) await createOrder(db, receipt, u, Number(amount), Number(credit), payout)
+      return receipt.hash
+    }
+    const hash = sepay && cashOut ? await withSepayLock(execute) : await execute()
+    res.json({ hash })
   })
   app.post('/api/bank/review', auth, admin, async (req, res) => {
     const { number, approved } = z

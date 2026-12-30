@@ -94,10 +94,15 @@ export function localWallet({ app, auth, fail, db }) {
     } else if (!withdrawal) {
       if (!args[0] || Boolean(old) !== args[0] <= BigInt(offset) || args[0] > (await c.count()))
         fail('Sai phiên.')
+      if (name === 'finalize' && !u.admin) fail('Chỉ Admin được chốt phiên.', 403)
       if (['commit', 'updateBid'].includes(name) && (u.admin || !u.emailOk || u.kyc !== 'OK'))
         fail('Cần hoàn tất KYC.', 403)
     }
     await guard()
+    if (['pay', 'refund'].includes(name) && (await c.lot(args[0])).state === 0n)
+      fail('Phiên đang chờ Admin chốt kết quả.', 403)
+    if (name === 'reveal' && BigInt(args[1]) < (await c.lot(args[0])).floor)
+      fail('Giá mở không được thấp hơn giá khởi điểm.', 400)
     await checkPin(db, u, t.pin, fail)
     if (name === 'commit' || name === 'pay') {
       const lot = await c.lot(args[0])

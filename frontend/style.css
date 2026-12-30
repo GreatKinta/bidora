@@ -1376,3 +1376,388 @@ summary {
 .walletActions:empty {
   display: none;
 }
+.mailbox {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--sh);
+  padding: 12px 14px;
+}
+.mailTitle {
+  gap: 7px;
+  color: var(--ink);
+  font-size: 13px;
+}
+.mailList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 220px;
+  overflow: auto;
+}
+.mailboxFull .mailList {
+  max-height: 60vh;
+}
+.mailItem {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  gap: 6px;
+}
+.mailBody {
+  white-space: pre-wrap;
+  color: var(--ink);
+  font-size: 13px;
+}
+.mailPick {
+  align-self: flex-start;
+  min-height: 34px;
+  padding: 6px 12px;
+  font-size: 13px;
+}
+
+/* Phase 3 & 4 Visual Order Stepper, Action Callout, Shipping Card & Escrow Bar */
+.stepperBox {
+  padding: 20px 24px;
+}
+.stepperTrack {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  position: relative;
+}
+.stepNode {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  position: relative;
+  min-width: 0;
+  color: var(--muted);
+}
+.stepNode:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 15px;
+  left: 38px;
+  right: 6px;
+  height: 2px;
+  background: var(--line);
+  z-index: 0;
+}
+.stepCircle {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2px solid #d5d9e0;
+  background: white;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 13px;
+  flex: none;
+  position: relative;
+  z-index: 1;
+}
+.stepLabel {
+  display: grid;
+  gap: 2px;
+  padding-top: 3px;
+  min-width: 0;
+  background: white;
+  padding-right: 6px;
+  position: relative;
+  z-index: 1;
+}
+.stepLabel b {
+  font-size: 13.5px;
+  line-height: 1.25;
+}
+.stepLabel small {
+  font-size: 12px;
+}
+.stepDone {
+  color: var(--ink);
+}
+.stepDone::after {
+  background: #16a34a !important;
+}
+.stepDone .stepCircle {
+  background: #16a34a;
+  border-color: #16a34a;
+  color: white;
+}
+.stepActive {
+  color: var(--ink);
+}
+.stepActive .stepCircle {
+  background: var(--orange);
+  border-color: var(--orange);
+  color: white;
+  box-shadow: 0 0 0 4px #ee501822;
+}
+.stepActive .stepLabel b {
+  color: var(--red);
+}
+.stepBranch .stepCircle {
+  background: #d97706;
+  border-color: #d97706;
+  color: white;
+  box-shadow: 0 0 0 4px #d9770622;
+}
+.stepFault .stepCircle {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: white;
+}
+.exceptionTrack {
+  margin-top: 6px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #fff8ed;
+  border: 1px solid #fed7aa;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+.exceptionTitle {
+  color: #9a3412;
+  font-size: 13px;
+  gap: 6px;
+}
+.exceptionSteps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: #9a3412;
+}
+.exChip {
+  padding: 4px 10px;
+  border-radius: 20px;
+  background: white;
+  border: 1px solid #fdba74;
+  color: #7c2d12;
+  font-weight: 560;
+}
+.exChip.exActive {
+  background: #ea580c;
+  border-color: #ea580c;
+  color: white;
+}
+.exChip.exDone {
+  background: #ffedd5;
+  border-color: #fb923c;
+  color: #9a3412;
+}
+
+.actionCallout {
+  padding: 14px 16px;
+  border-radius: 13px;
+  background: var(--sh);
+  border: 1px solid var(--line);
+}
+.actionCallout b {
+  color: var(--ink);
+  font-size: 14px;
+  gap: 8px;
+}
+.actionCallout p {
+  font-size: 13px;
+}
+.calloutMine {
+  background: #fff4ec;
+  border-color: #f9a87c;
+}
+.calloutMine b {
+  color: #b53408;
+}
+.calloutMine p {
+  color: #7c2d12;
+}
+.calloutDone {
+  background: #ecfaf4;
+  border-color: #9fe0c3;
+}
+.calloutDone b {
+  color: #0e6343;
+}
+
+.orderTitleRow {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.actionBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 20px;
+  background: #fff0e6;
+  border: 1px solid #f9ad85;
+  color: #b53408;
+  font-size: 11.5px;
+  font-weight: 650;
+}
+
+.shippingCard {
+  padding: 14px 16px;
+  border-radius: 13px;
+  background: #f8fafc;
+  border: 1px solid var(--line);
+}
+.shippingCard > b {
+  font-size: 13.5px;
+  gap: 6px;
+}
+.shippingGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+  gap: 12px;
+}
+.shippingGrid > div {
+  display: grid;
+  gap: 3px;
+  padding: 10px 12px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.shippingGrid b {
+  font-size: 13px;
+  line-height: 1.45;
+}
+.highlightReturn {
+  border-color: #f9a87c !important;
+  background: #fff7f2 !important;
+}
+
+.adminGroups {
+  gap: 12px;
+}
+.opGroup {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: #fafbfc;
+}
+.opTitle {
+  color: #3f4654;
+  font-weight: 650;
+  gap: 6px;
+}
+.opForm {
+  padding: 14px 16px;
+  border-radius: 13px;
+  border: 1px solid var(--line);
+  background: #fcfcfd;
+}
+.decidePreview {
+  padding: 12px 14px;
+  border-radius: 11px;
+  background: #f3f6fa;
+  border: 1px solid #d7e0ec;
+}
+.decideFigures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.decideFigures > div {
+  display: grid;
+  gap: 2px;
+}
+
+.escrowBox {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: #f7f9fb;
+  border: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.escrowTitle {
+  gap: 7px;
+}
+.splitBar {
+  display: flex;
+  height: 12px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: #e5e7eb;
+  gap: 2px;
+}
+.segHeld {
+  background: linear-gradient(90deg, #0ea5e9, #2563eb);
+}
+.segSeller {
+  background: #16a34a;
+}
+.segBuyer {
+  background: #ea580c;
+}
+.segFee {
+  background: #64748b;
+}
+.splitLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.splitLegend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.splitLegend b {
+  color: var(--ink);
+}
+.dotHeld,
+.dotSeller,
+.dotBuyer,
+.dotFee {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.dotHeld {
+  background: #2563eb;
+}
+.dotSeller {
+  background: #16a34a;
+}
+.dotBuyer {
+  background: #ea580c;
+}
+.dotFee {
+  background: #64748b;
+}
+.claimBanner {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #fff5ed, #ffece0);
+  border: 1px solid #f8b088;
+  gap: 14px;
+}
+@media (max-width: 900px) {
+  .stepperTrack {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .stepNode:not(:last-child)::after {
+    display: none;
+  }
+  .decideFigures {
+    grid-template-columns: 1fr;
+  }
+}
+@media print {
+  .claimBanner {
+    display: none !important;
+  }
+}

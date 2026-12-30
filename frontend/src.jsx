@@ -12,10 +12,11 @@ import {
   X,
   Wallet,
   LoaderCircle,
+  Mail,
 } from 'lucide-react'
 import { Context, useApp, api, Modal, Empty, transact } from './core'
 
-import { Passwords, Verify } from './Security'
+import { Passwords, Verify, DemoMailbox } from './Security'
 import Market from './Market'
 import { OrderPage } from './Orders'
 import { Detail, Ledger } from './Detail'
@@ -23,6 +24,12 @@ import { Account, Sell } from './Account'
 
 function Auth() {
   const { dialog, setDialog, act, busy, error, setError } = useApp()
+  if (dialog === 'mailbox')
+    return (
+      <Modal close={() => setDialog('')} title="Hộp thư của tôi">
+        <DemoMailbox full />
+      </Modal>
+    )
   if (dialog === 'forgot' || dialog === 'verify')
     return (
       <Modal
@@ -98,7 +105,7 @@ function Auth() {
   )
 }
 function Header() {
-  const { me, go, page, setDialog, act } = useApp()
+  const { me, go, page, setDialog, act, config } = useApp()
   const [menu, open] = useState(false)
   const nav = (to) => {
     open(false)
@@ -139,6 +146,18 @@ function Header() {
           )}
           {me ? (
             <>
+              {config?.demoMail && (
+                <button
+                  aria-label="Hộp thư của tôi"
+                  title="Hộp thư của tôi"
+                  onClick={() => {
+                    open(false)
+                    setDialog('mailbox')
+                  }}
+                >
+                  <Mail size={18} />
+                </button>
+              )}
               <button className="btn dark user" onClick={() => nav('account')}>
                 <UserRound size={17} />
                 {me.name.slice(0, 16)}
@@ -297,10 +316,7 @@ function App() {
       ...args,
     )
   }
-  // Ephemeral, non-exportable keys. A new login, wallet or chain gets a new vault.
-  const bidKeys = React.useMemo(() => new Map(), [me?.id, me?.wallet, config?.run])
   const value = {
-    bidKeys,
     ...market,
     config: signingConfig,
     now,

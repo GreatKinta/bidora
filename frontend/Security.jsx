@@ -1,6 +1,6 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect, useCallback } from 'react'
 import { api, useApp, date } from './core'
-import { ShieldCheck, LockKeyhole, FileCheck2 } from 'lucide-react'
+import { ShieldCheck, LockKeyhole, FileCheck2, Mail, RefreshCw } from 'lucide-react'
 export function fileData(file) {
   if (!file?.size) return ''
   if (!['image/jpeg', 'image/webp', 'image/png'].includes(file.type) || file.size > 1300000)
@@ -12,22 +12,108 @@ export function fileData(file) {
     r.readAsDataURL(file)
   })
 }
-const pin = (
-  <label>
-    Mã OTP · 5 phút
-    <input
-      required
-      name="code"
-      inputMode="numeric"
-      autoComplete="one-time-code"
-      pattern="[0-9]{6}"
-      maxLength={6}
-      placeholder="6 chữ số"
-    />
-  </label>
-)
+function otpField(code, setCode) {
+  return (
+    <label>
+      Mã OTP · 5 phút
+      <input
+        required
+        name="code"
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        pattern="[0-9]{6}"
+        maxLength={6}
+        placeholder="6 chữ số"
+        value={code}
+        onChange={(e) => setCode(e.target.value)}
+      />
+    </label>
+  )
+}
+export function DemoMailbox({ resetEmail = '', onPick, refreshKey = 0, full = false }) {
+  const { config } = useApp()
+  const [items, setItems] = useState([])
+  const [email, setEmail] = useState('')
+  const [restricted, setRestricted] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [err, setErr] = useState('')
+  const load = useCallback(async () => {
+    if (!config?.demoMail) return
+    setLoading(true)
+    setErr('')
+    try {
+      const data = resetEmail
+        ? await api('mailbox/reset', { email: resetEmail })
+        : await api('mailbox')
+      setItems(data.messages || [])
+      setEmail(data.email || resetEmail)
+      setRestricted(!!data.restricted)
+    } catch (e) {
+      setErr(e.message || 'Không thể tải hộp thư.')
+    } finally {
+      setLoading(false)
+    }
+  }, [config?.demoMail, resetEmail])
+  useEffect(() => {
+    load()
+  }, [load, refreshKey])
+  if (!config?.demoMail) return null
+  const shown = full ? items : items.slice(0, 3)
+  return (
+    <div className={'mailbox stack compact' + (full ? ' mailboxFull' : '')}>
+      <div className="between">
+        <span className="row mailTitle">
+          <Mail size={16} />
+          <b>{full ? email || 'Hộp thư của tôi' : 'Hộp thư OTP của bạn'}</b>
+        </span>
+        <button type="button" className="link row" disabled={loading} onClick={load}>
+          <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+          Làm mới
+        </button>
+      </div>
+      {restricted ? (
+        <p className="notice">
+          Tài khoản quản trị chỉ xem mã OTP trong Mailpit cục bộ trên máy chủ.
+        </p>
+      ) : err ? (
+        <p className="notice">{err}</p>
+      ) : !shown.length ? (
+        <small>{loading ? 'Đang tải hộp thư…' : 'Chưa có thư nào cho tài khoản này.'}</small>
+      ) : (
+        <div className="mailList">
+          {shown.map((m) => {
+            const match = onPick && m.text.match(/\b(\d{6})\b/)
+            const stamp = m.date && !Number.isNaN(Date.parse(m.date))
+              ? new Date(m.date).toLocaleString('vi-VN')
+              : ''
+            return (
+              <div className="mailItem stack compact" key={m.id}>
+                <div className="between">
+                  <b>{m.subject || 'Thông báo Bidora'}</b>
+                  {stamp && <small>{stamp}</small>}
+                </div>
+                <p className="mailBody">{m.text}</p>
+                {match && (
+                  <button
+                    type="button"
+                    className="btn light mailPick"
+                    onClick={() => onPick(match[1])}
+                  >
+                    Điền mã {match[1]}
+                  </button>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
 export function Verify() {
   const { me, act, busy, setDialog, config } = useApp()
+  const [code, setCode] = useState('')
+  const [tick, setTick] = useState(0)
   return (
     <form
       className="stack compact"
@@ -36,23 +122,15 @@ export function Verify() {
         const data = Object.fromEntries(new FormData(e.currentTarget))
         act(async () => {
           await api('email', data)
+          setCode('')
           setDialog('')
           location.hash = 'account'
         }, 'Email đã xác minh')
       }}
     >
       <p>Nhập mã đã gửi tới {me?.email || 'email của bạn'}.</p>
-      {config.demoMail && (
-        <a
-          className="link"
-          href={'http://127.0.0.1:' + config.mailPort}
-          target="_blank"
-          rel="noreferrer"
-        >
-          Mở hộp thư Mailpit ↗
-        </a>
-      )}
-      {pin}
+      {config?.demoMail && <DemoMailbox refreshKey={tick} onPick={setCode} />}
+      {otpField(code, setCode)}
       <button className="btn primary" disabled={busy}>
         Xác minh email
       </button>
@@ -60,7 +138,12 @@ export function Verify() {
         type="button"
         className="link"
         disabled={busy}
-        onClick={() => act(() => api('email', {}), 'Đã gửi lại mã')}
+        onClick={() =>
+          act(async () => {
+            await api('email', {})
+            setTick((t) => t + 1)
+          }, 'Đã gửi lại mã')
+        }
       >
         Gửi lại sau 60 giây
       </button>
@@ -70,6 +153,9 @@ export function Verify() {
 export function Passwords({ reset = false }) {
   const { act, busy, setDialog, config } = useApp()
   const [sent, set] = useState(false)
+  const [email, setEmail] = useState('')
+  const [code, setCode] = useState('')
+  const [tick, setTick] = useState(0)
   return (
     <form
       className="stack compact"
@@ -83,7 +169,14 @@ export function Passwords({ reset = false }) {
             await api('password/' + (reset ? 'reset' : 'change'), data)
             if (sent) {
               f.reset()
-              if (reset) setDialog('login')
+              setCode('')
+              if (reset) {
+                setEmail('')
+                setDialog('login')
+              }
+            } else {
+              setCode('')
+              setTick((t) => t + 1)
             }
             set(!sent)
           },
@@ -94,7 +187,14 @@ export function Passwords({ reset = false }) {
       {reset ? (
         <label>
           Email
-          <input name="email" type="email" required readOnly={sent} />
+          <input
+            name="email"
+            type="email"
+            required
+            readOnly={sent}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
         </label>
       ) : (
         <label>
@@ -104,17 +204,10 @@ export function Passwords({ reset = false }) {
       )}
       {sent && (
         <>
-          {pin}
-          {config.demoMail && (
-            <a
-              target="_blank"
-              rel="noreferrer"
-              className="link"
-              href={'http://127.0.0.1:' + config.mailPort}
-            >
-              Mở Mailpit ↗
-            </a>
+          {config?.demoMail && (
+            <DemoMailbox resetEmail={reset ? email : ''} refreshKey={tick} onPick={setCode} />
           )}
+          {otpField(code, setCode)}
           <label>
             Mật khẩu mới
             <input
@@ -141,7 +234,14 @@ export function Passwords({ reset = false }) {
         {sent ? 'Đặt mật khẩu mới' : 'Gửi OTP qua email'}
       </button>
       {sent && (
-        <button type="button" className="link" onClick={() => set(false)}>
+        <button
+          type="button"
+          className="link"
+          onClick={() => {
+            set(false)
+            setCode('')
+          }}
+        >
           Quay lại để gửi mã mới
         </button>
       )}

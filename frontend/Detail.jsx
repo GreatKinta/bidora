@@ -165,7 +165,7 @@ function downloadBid(lot, wallet, data, hash) {
 }
 
 function PrivateBids({ l, mine, tag }) {
-  const { config, me, act, busy, bidKeys } = useApp()
+  const { config, me, act, busy } = useApp()
   const [password, setPassword] = useState('')
   const [index, select] = useState(0)
   const [opened, show] = useState(null)
@@ -175,14 +175,13 @@ function PrivateBids({ l, mine, tag }) {
     const r = await api('backup/' + l.lot + (previous ? '?digest=' + previous : ''))
     if (versions[0].digest && r.current !== versions[0].digest)
       throw Error('Giá đã thay đổi. Tải lại trang.')
-    const key = password ? await backupKey(password) : bidKeys.get(tag)
+    const key = await backupKey(password)
     const data = await unseal(r.cipher, key, tag)
     if (
       digest(l.legacy ? config.legacy : config, l.lot, me.wallet, data.price, data.salt) !==
       r.digest
     )
       throw Error('Bản sao không khớp.')
-    if (!index) bidKeys.set(tag, key)
     show({ data, hash: r.digest })
     setPassword('')
     return false
@@ -236,19 +235,18 @@ function PrivateBids({ l, mine, tag }) {
         ) : (
           <>
             <label>
-              {bidKeys.has(tag)
-                ? 'Để trống để dùng khóa phiên hoặc nhập mật khẩu cũ'
-                : 'Mật khẩu của bản sao lưu này'}
+              Mật khẩu sao lưu của bản cam kết này
               <input
                 type="password"
                 autoComplete="off"
+                placeholder="Nhập mật khẩu sao lưu (ít nhất 10 ký tự)"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
             </label>
             <button
               className="btn light"
-              disabled={busy || (!password && !bidKeys.has(tag))}
+              disabled={busy || password.length < 10}
               onClick={() => act(read)}
             >
               Xem giá kín
@@ -260,7 +258,7 @@ function PrivateBids({ l, mine, tag }) {
   )
 }
 function Bid({ l, logs }) {
-  const { config, me, setDialog, act, tx, now, busy, go, bidKeys } = useApp()
+  const { config, me, setDialog, act, tx, now, busy, go } = useApp()
   const p = phase(l, now),
     mine = logs.filter((e) => eq(e.wallet, me?.wallet))
   const has = (type) => mine.some((e) => e.type === type)
@@ -278,7 +276,6 @@ function Bid({ l, logs }) {
   ].join(':')
   const updating = has('Committed') && !l.legacy
   const [editing, edit] = useState(false)
-  const unlocked = bidKeys.has(tag)
   async function current(key) {
     const r = await api('backup/' + l.lot)
     const data = await unseal(r.cipher, key, tag)
@@ -289,15 +286,27 @@ function Bid({ l, logs }) {
       throw Error('Bản sao không khớp.')
     return { ...r, data }
   }
+  const cleanPrice = price.trim()
+  const numericPrice = /^(0|[1-9]\d{0,14})$/.test(cleanPrice)
+  const belowFloor = numericPrice && BigInt(cleanPrice) < BigInt(l.floor)
+  const validPrice = numericPrice && !belowFloor
+  const priceError = !cleanPrice
+    ? ''
+    : !numericPrice
+      ? 'Chỉ nhập số đồng nguyên, không dùng dấu phân cách.'
+      : belowFloor
+        ? 'Giá đặt không được thấp hơn giá khởi điểm (' + money(l.floor) + ' VNĐ).'
+        : ''
   async function submitBid() {
-    if (!/^(0|[1-9]\d{0,14})$/.test(price) || BigInt(price) < BigInt(l.floor))
-      throw Error('Giá phải đạt mức khởi điểm. Nhập số đồng nguyên, không dùng dấu phân cách.')
-    const data = { tag, price, salt: hexlify(randomBytes(32)) }
-    const hash = digest(l.legacy ? config.legacy : config, l.lot, me.wallet, price, data.salt)
+    if (!numericPrice) throw Error('Chỉ nhập số đồng nguyên, không dùng dấu phân cách.')
+    if (belowFloor)
+      throw Error('Giá đặt không được thấp hơn giá khởi điểm (' + money(l.floor) + ' VNĐ).')
+    const data = { tag, price: cleanPrice, salt: hexlify(randomBytes(32)) }
+    const hash = digest(l.legacy ? config.legacy : config, l.lot, me.wallet, cleanPrice, data.salt)
     let previous, proof, key
     {
       if (!updating && pass !== repeat) throw Error('Mật khẩu xác nhận không khớp.')
-      key = updating && unlocked ? bidKeys.get(tag) : await backupKey(pass)
+      key = await backupKey(pass)
       if (updating) {
         const latest = await current(key)
         previous = latest.digest
@@ -320,17 +329,13 @@ function Bid({ l, logs }) {
       await tx('commit', l.lot, hash, ...(l.legacy ? [] : [proof]), {
         vnd: BigInt(l.deposit),
       })
-    if (key) {
-      bidKeys.set(tag, key)
-      setPass('')
-      setRepeat('')
-      if (exportFile) downloadBid(l.lot, me.wallet, data, hash)
-    }
+    setPass('')
+    setRepeat('')
+    if (exportFile) downloadBid(l.lot, me.wallet, data, hash)
   }
   async function openBackup() {
-    const key = bidKeys.get(tag) ?? (await backupKey(pass))
+    const key = await backupKey(pass)
     const { data } = await current(key)
-    bidKeys.set(tag, key)
     setPass('')
     setPrice(data.price)
     setSalt(data.salt)
@@ -417,39 +422,45 @@ function Bid({ l, logs }) {
                 }}
               />
             </label>
+            {priceError ? (
+              <p className="notice" role="alert">
+                {priceError}
+              </p>
+            ) : (
+              validPrice && (
+                <small>
+                  Giá bạn đặt: <b>{money(cleanPrice)} VNĐ</b>
+                </small>
+              )
+            )}
             <>
-              {!updating || !unlocked ? (
-                <>
-                  <label>
-                    {updating ? 'Mật khẩu sao lưu của phiên' : 'Mật khẩu sao lưu riêng'}
-                    <input
-                      type="password"
-                      disabled={busy}
-                      autoComplete="new-password"
-                      value={pass}
-                      onChange={(e) => setPass(e.target.value)}
-                      placeholder="Ít nhất 10 ký tự"
-                    />
-                  </label>
-                  {!updating && (
-                    <label>
-                      Xác nhận mật khẩu sao lưu
-                      <input
-                        type="password"
-                        disabled={busy}
-                        autoComplete="new-password"
-                        value={repeat}
-                        onChange={(e) => setRepeat(e.target.value)}
-                      />
-                    </label>
-                  )}
-                </>
-              ) : (
-                <span className="success">Đã mở khóa sao lưu cho phiên này.</span>
+              <label>
+                {updating ? 'Mật khẩu sao lưu của phiên' : 'Mật khẩu sao lưu riêng'}
+                <input
+                  type="password"
+                  disabled={busy}
+                  autoComplete="new-password"
+                  value={pass}
+                  onChange={(e) => setPass(e.target.value)}
+                  placeholder="Ít nhất 10 ký tự"
+                />
+              </label>
+              {!updating && (
+                <label>
+                  Xác nhận mật khẩu sao lưu
+                  <input
+                    type="password"
+                    disabled={busy}
+                    autoComplete="new-password"
+                    value={repeat}
+                    onChange={(e) => setRepeat(e.target.value)}
+                  />
+                </label>
               )}
               <p>
-                Bidora tự mã hóa và sao lưu trước khi ký. Sau khi tải lại trang, bạn cần mật khẩu
-                hoặc tệp JSON để mở giá. Không mở đúng hạn sẽ mất cọc.
+                Bidora mã hóa giá của bạn bằng mật khẩu sao lưu trước khi ký. Đến bước Mở giá, bạn
+                bắt buộc nhập lại mật khẩu sao lưu này (hoặc nạp tệp JSON dự phòng). Không mở đúng
+                hạn sẽ mất cọc.
               </p>
               <label className="row">
                 <input
@@ -470,7 +481,7 @@ function Bid({ l, logs }) {
             )}
             <button
               className="btn primary"
-              disabled={busy}
+              disabled={busy || !validPrice || pass.length < 10 || (!updating && pass !== repeat)}
               onClick={() =>
                 act(
                   submitBid,
@@ -507,25 +518,22 @@ function Bid({ l, logs }) {
           <>
             {!salt && (
               <>
-                {unlocked ? (
-                  <p className="success">Đã mở khóa bản sao lưu của phiên này.</p>
-                ) : (
-                  <label>
-                    Mật khẩu sao lưu
-                    <input
-                      type="password"
-                      autoComplete="off"
-                      value={pass}
-                      onChange={(e) => setPass(e.target.value)}
-                    />
-                  </label>
-                )}
+                <label>
+                  Mật khẩu sao lưu (bắt buộc để mở giá)
+                  <input
+                    type="password"
+                    autoComplete="off"
+                    placeholder="Nhập mật khẩu sao lưu đã đặt (ít nhất 10 ký tự)"
+                    value={pass}
+                    onChange={(e) => setPass(e.target.value)}
+                  />
+                </label>
                 <button
                   className="btn primary"
-                  disabled={busy || (!unlocked && !pass)}
-                  onClick={() => act(openBackup, 'Đã khôi phục dữ liệu mở giá')}
+                  disabled={busy || pass.length < 10}
+                  onClick={() => act(openBackup, 'Đã giải mã dữ liệu mở giá')}
                 >
-                  Khôi phục giá mới nhất
+                  Giải mã & Khôi phục giá đã cam kết
                 </button>
               </>
             )}
@@ -550,7 +558,7 @@ function Bid({ l, logs }) {
               <>
                 <label>
                   Giá đã cam kết (VNĐ)
-                  <input value={price} readOnly />
+                  <input value={money(price) + ' VNĐ'} readOnly />
                 </label>
                 <button
                   className="btn primary"
@@ -566,19 +574,23 @@ function Bid({ l, logs }) {
           <p>Chỉ ví đã cam kết mới được mở giá.</p>
         ))}
       {(p === 2 || (l.legacy && p === 4)) &&
-        call(now >= l.payEnd ? 'Chốt phiên và xử lý quá hạn' : 'Chốt kết quả', 'finalize')}
+        (me.admin ? (
+          call(now >= l.payEnd ? 'Chốt phiên và xử lý quá hạn' : 'Chốt kết quả', 'finalize')
+        ) : (
+          <p className="notice">Phiên đã hết giờ mở giá. Đang chờ Admin chốt kết quả.</p>
+        ))}
       {p >= 2 && (!l.fake || l.collected) && has('Committed') && !has('Revealed') && (
         <p className="notice">Không mở giá hợp lệ. Mất {money(l.deposit)} VNĐ cọc.</p>
       )}
       {l.legacy &&
-        p >= 2 &&
+        l.state > 0 &&
         win &&
         now < l.payEnd &&
         l.state < 2 &&
         call('Thanh toán ' + money(BigInt(l.best) - BigInt(l.deposit)) + ' VNĐ', 'pay', {
           vnd: BigInt(l.best) - BigInt(l.deposit),
         })}
-      {p >= 2 &&
+      {l.state > 0 &&
         has('Revealed') &&
         !win &&
         !has('Refunded') &&
@@ -718,6 +730,7 @@ export function Detail() {
           <details>
             <summary>Quy tắc đấu giá kín</summary>
             <p>
+              Giá đặt phải lớn hơn hoặc bằng giá khởi điểm ({money(l.floor)} VNĐ).{' '}
               {l.legacy
                 ? 'Mỗi ví đặt một lần.'
                 : 'Mỗi ví cọc một lần và có thể cập nhật giá trước hạn. Chỉ mở được cam kết cuối cùng.'}{' '}

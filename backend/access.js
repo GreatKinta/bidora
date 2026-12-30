@@ -1,10 +1,12 @@
 import nodemailer from 'nodemailer'
 import { randomInt, createHmac } from 'node:crypto'
+import { existsSync, readFileSync } from 'node:fs'
 import bcrypt from 'bcryptjs'
 import { z } from 'zod'
 import { register } from './chain.js'
 
 const real = process.env.MAIL_MODE === 'smtp'
+const mailpitUrl = process.env.MAILPIT_URL || 'http://mailpit:8025'
 const port = Number(process.env.SMTP_PORT || 587)
 const transport = nodemailer.createTransport(
   process.env.TEST_MAIL_DIR
@@ -33,12 +35,73 @@ export async function mail(target, subject, text) {
     appendFileSync(process.env.TEST_MAIL_DIR + '/outbox', result.message + '\n', { mode: 0o600 })
   }
 }
+async function readMailbox(email, { subjectPrefix = '', limit = 15 } = {}) {
+  const target = email.trim().toLowerCase()
+  if (process.env.TEST_MAIL_DIR) {
+    const file = process.env.TEST_MAIL_DIR + '/outbox'
+    if (!existsSync(file)) return []
+    const lines = readFileSync(file, 'utf8').trim().split('\n').filter(Boolean)
+    return lines
+      .map((line, i) => ({ i, m: JSON.parse(line) }))
+      .filter(
+        ({ m }) =>
+          m.to?.some((r) => (r.address || '').toLowerCase() === target) &&
+          (!subjectPrefix || (m.subject || '').startsWith(subjectPrefix)),
+      )
+      .reverse()
+      .slice(0, limit)
+      .map(({ i, m }) => ({
+        id: 'test-' + i,
+        subject: m.subject || '',
+        date: m.date || new Date().toISOString(),
+        text: (m.text || '').trim(),
+      }))
+  }
+  const query = 'to:"' + target.replace(/"/g, '') + '"'
+  const res = await fetch(
+    mailpitUrl +
+      '/api/v1/search?query=' +
+      encodeURIComponent(query) +
+      '&limit=' +
+      Math.max(limit * 2, 25),
+    { signal: AbortSignal.timeout(4000) },
+  )
+  if (!res.ok) throw Error('Mailpit unavailable')
+  const data = await res.json()
+  const matched = (data.messages || [])
+    .filter(
+      (m) =>
+        m.To?.some((r) => (r.Address || '').toLowerCase() === target) &&
+        (!subjectPrefix || (m.Subject || '').startsWith(subjectPrefix)),
+    )
+    .slice(0, limit)
+  return Promise.all(
+    matched.map(async (m) => {
+      let text = m.Snippet || ''
+      try {
+        const detail = await fetch(mailpitUrl + '/api/v1/message/' + encodeURIComponent(m.ID), {
+          signal: AbortSignal.timeout(4000),
+        })
+        if (detail.ok) {
+          const full = await detail.json()
+          if (full.Text) text = full.Text
+        }
+      } catch {}
+      return {
+        id: m.ID,
+        subject: m.Subject || '',
+        date: m.Created || m.Date || '',
+        text: text.trim(),
+      }
+    }),
+  )
+}
 export const photo = z
   .string()
   .max(1800000)
   .regex(/^data:image\/(png|jpeg|webp);base64,[a-zA-Z0-9+/=]+$/)
 const purpose = { verify: 'Xác minh email', reset: 'Khôi phục mật khẩu', change: 'Đổi mật khẩu' }
-export function access({ db, key, fail, auth, admin, app, session, getMarket }) {
+export function access({ db, key, fail, auth, admin, app, session, clearSession, getMarket }) {
   const digest = (id, code) =>
     createHmac('sha256', key)
       .update(id + ':' + code)
@@ -92,6 +155,33 @@ export function access({ db, key, fail, auth, admin, app, session, getMarket }) 
     })
     if (!ok) fail('Mã OTP không hợp lệ, đã hết hạn hoặc đã dùng.')
   }
+  app.get('/api/mailbox', auth, async (req, res) => {
+    if (real) return res.sendStatus(404)
+    try {
+      const messages = await readMailbox(req.user.email, { limit: 15 })
+      res.set('Cache-Control', 'no-store').json({ email: req.user.email, messages })
+    } catch {
+      fail('Hộp thư tạm thời không khả dụng.', 503)
+    }
+  })
+  app.post('/api/mailbox/reset', async (req, res) => {
+    if (real) return res.sendStatus(404)
+    const email = z.string().trim().toLowerCase().email().max(160).parse(req.body.email)
+    const u = await db.user.findUnique({
+      where: { email },
+      select: { id: true, admin: true, blocked: true },
+    })
+    if (!u || u.blocked || u.admin)
+      return res
+        .set('Cache-Control', 'no-store')
+        .json({ email, messages: [], restricted: !!u?.admin })
+    try {
+      const messages = await readMailbox(email, { subjectPrefix: 'Khôi phục mật khẩu', limit: 3 })
+      res.set('Cache-Control', 'no-store').json({ email, messages })
+    } catch {
+      fail('Hộp thư tạm thời không khả dụng.', 503)
+    }
+  })
   app.post('/api/email', auth, async (req, res) => {
     const u = req.user
     if (u.emailOk) fail('Email đã xác minh.')
@@ -127,7 +217,7 @@ export function access({ db, key, fail, auth, admin, app, session, getMarket }) 
         session: { increment: 1 },
       })
       if (type === 'change') session(res, { ...u, session: u.session + 1 })
-      else res.clearCookie('bidora')
+      else clearSession(res)
       await mail(
         email,
         'Mật khẩu Bidora đã thay đổi',
