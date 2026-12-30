@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { ArrowLeft, ShieldCheck, LockKeyhole, ArrowRight } from 'lucide-react'
 import { hexlify, randomBytes } from 'ethers'
-import HashViewer from './HashViewer'
+
 import { Order, canViewOrder, Reputation } from './Orders'
 import { backupKey, seal, unseal } from './backup'
 import { hasOrder } from '../shared/orders'
@@ -44,7 +44,6 @@ export function History({ events }) {
   return (
     <section className="panel stack">
       <h3>Lịch sử trên blockchain</h3>
-      <HashViewer events={events} />
       {!events.length ? (
         <Empty>Chưa có giao dịch.</Empty>
       ) : (

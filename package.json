@@ -13,6 +13,7 @@
     "dev": "vite",
     "test": "node blockchain/compile.js && hardhat test --no-compile",
     "check": "node scripts/check.js",
+    "blockchain": "node scripts/blockchain.js",
     "next": "node scripts/next.js",
     "wallets": "node scripts/wallets.js"
   },

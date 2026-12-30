@@ -1,5 +1,21 @@
 # Bidora · Đấu giá kín bằng VNĐ
 
+## Tra cứu blockchain trong Terminal
+
+Khi Docker đang chạy, mở `Blockchain.cmd` trên Windows hoặc chạy `npm run blockchain` trong thư mục Bidora. Có thể chạy trực tiếp `docker compose exec app node scripts/explorer.js` nếu máy chưa cài Node. Công cụ chỉ đọc mạng Hardhat của dự án.
+
+| Mục | Cách dùng |
+| --- | --- |
+| 1–2 | Xem mạng, địa chỉ hợp đồng và 10 khối gần nhất |
+| 3–4 | Nhập số khối hoặc mã Tx đầy đủ từ lịch sử trên web |
+| 5–6 | Nhập số phiên để xem sự kiện và các lần cam kết giá |
+| 7 | So sánh cam kết cuối, dữ liệu hợp đồng và mã tính lại sau khi mở giá |
+| 8 | Xem cọc, tiền nộp thêm và phân bổ VNĐ mô phỏng |
+| 9 | Theo dõi khối mới khi thao tác trên web. Nhấn Enter để quay lại |
+| 0 | Thoát |
+
+Ví dụ với phiên 8 trên máy demo, chạy `npm run blockchain -- 7 8` để kiểm chứng trực tiếp hoặc `npm run blockchain -- 8 8` để xem dòng tiền. Chọn mã phiên có dữ liệu trên máy của bạn. Khi chưa mở giá, công cụ chỉ hiển thị cam kết và chưa thể xác minh giá.
+
 [Kịch bản thuyết trình và demo 5 tính năng blockchain bằng Word](docs/Huong-dan-demo-5-tinh-nang-blockchain.docx) gồm chuẩn bị tài khoản, từng bước thao tác, lời thuyết trình, số tiền đối chiếu và cách xử lý khi demo. Tạo lại tài liệu bằng `scripts/build-demo-guide.py` với Python có thư viện `python-docx`.
 
 **[Bật nạp tiền thật qua SePay và Cloudflare Tunnel](SEPAY.md)** · Chuyển 10.000 đồng thật để nhận 10.000.000 đồng mô phỏng, chỉ dùng trong Bidora. Mặc định chế độ này tắt.
